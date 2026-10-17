@@ -1,0 +1,25 @@
+.demo-banner {
+  position: sticky;
+  top: 0;
+  z-index: 1000;
+  background-color: #fef3c7;
+  color: #92400e;
+  border-bottom: 2px solid #f59e0b;
+  padding: 0.625rem 1rem;
+  text-align: center;
+  font-size: 0.875rem;
+  font-weight: 600;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05);
+}
+
+.demo-banner-icon {
+  font-size: 1rem;
+}
+
+.demo-banner-text {
+  letter-spacing: -0.01em;
+}

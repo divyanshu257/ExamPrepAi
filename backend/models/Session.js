@@ -1,0 +1,52 @@
+const mongoose = require('mongoose');
+
+/**
+ * Session Schema representing an individual scheduled study block
+ */
+const SessionSchema = new mongoose.Schema({
+  studyPlanId: {
+    type: mongoose.Schema.Types.ObjectId,
+    ref: 'StudyPlan',
+    required: [true, 'Study plan reference is required']
+  },
+  date: {
+    type: Date,
+    required: [true, 'Session date is required']
+  },
+  subject: {
+    type: String,
+    required: [true, 'Subject is required'],
+    trim: true
+  },
+  topic: {
+    type: String,
+    required: [true, 'Topic is required'],
+    trim: true
+  },
+  difficulty: {
+    type: Number,
+    min: 1,
+    max: 5
+  },
+  durationMinutes: {
+    type: Number,
+    required: [true, 'Duration in minutes is required'],
+    min: [5, 'Duration must be at least 5 minutes']
+  },
+  status: {
+    type: String,
+    enum: ['pending', 'in-progress', 'completed', 'missed'],
+    default: 'pending'
+  },
+  rescheduledFrom: {
+    type: mongoose.Schema.Types.ObjectId,
+    ref: 'Session',
+    default: null
+  },
+  createdAt: {
+    type: Date,
+    default: Date.now
+  }
+});
+
+module.exports = mongoose.model('Session', SessionSchema);

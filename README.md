@@ -1,0 +1,203 @@
+# ExamPrepAI 🎓🤖
+
+An intelligent, AI-powered MERN stack study planner and exam preparation platform designed for college students and presentations.
+
+---
+
+## 🌟 Key Features
+
+1. **Intelligent Study Planner**
+   - Configure exam date, subjects, topics, difficulty ratings (1–5), previous test scores (0–100%), and daily available hours.
+   - Built-in heuristic scheduling algorithm that calculates priority weights: `weight = difficulty × (100 - previousScore) / 100`, prioritizing the student's weakest and most challenging topics first.
+
+2. **Automated Session Lifecycle & Smart Recovery**
+   - **Start Sessions**: Mark sessions as `in-progress` with live status tracking.
+   - **Complete Sessions**: Mark study blocks as `completed` with instantaneous syllabus progress updates.
+   - **Auto-Rescheduling Missed Topics**: Missing a session automatically reschedules the topic to future available calendar days without exceeding daily study hour limits.
+
+3. **Real-time Modern Dashboard**
+   - Countdown timer displaying exact days remaining until exam.
+   - Dynamic syllabus completion percentage and visual progress bar.
+   - Daily target study hours.
+   - Filtered list of today's study sessions with quick action buttons.
+
+4. **Curated Computer Science Practice Quizzes**
+   - 40+ college-level questions across **Java**, **DSA (Data Structures & Algorithms)**, **DBMS**, and **Operating Systems**.
+   - Server-side evaluation preventing client cheating.
+   - Post-quiz review with correct answers, option breakdowns, and explanations.
+
+5. **Learning & Performance Analytics**
+   - Aggregated metrics across all study plans: total scheduled, completed, in-progress, and rescheduled sessions.
+   - Quiz score tracking with performance history and readiness ratings.
+
+6. **Automatic Demo Mode Fallback**
+   - If local MongoDB is offline or unavailable, ExamPrepAI automatically switches to **Demo Mode** with simulated in-memory state.
+   - Displays a clear yellow banner at the top of the interface: *"Demo Mode — MongoDB is unavailable. Data will not be persisted."*
+   - Never falsely claims data was saved when MongoDB is offline.
+
+---
+
+## 🛠️ Tech Stack
+
+- **Frontend**: React 18, Vite, React Router v6, Axios, Modern Plain CSS (Zero Tailwind / Zero external CSS framework dependencies).
+- **Backend**: Node.js, Express.js, CORS, Dotenv.
+- **Database**: MongoDB & Mongoose ORM.
+- **API Communication**: REST APIs with JSON payloads.
+
+---
+
+## 📁 Project Structure
+
+```
+C:\ExamPrepAI\
+├── backend/
+│   ├── config/
+│   │   └── db.js                 # MongoDB connection & Demo mode detector
+│   ├── controllers/
+│   │   ├── studyPlanController.js# AI scheduling algorithm & plans CRUD
+│   │   ├── sessionController.js  # Session states & auto-rescheduling engine
+│   │   └── quizController.js     # Quiz evaluation & history
+│   ├── data/
+│   │   └── sampleQuestions.js    # 40 college-level MCQs (Java, DSA, DBMS, OS)
+│   ├── models/
+│   │   ├── StudyPlan.js          # Plan schema
+│   │   ├── Session.js            # Day-wise session schema
+│   │   └── QuizResult.js         # Evaluated quiz results schema
+│   ├── routes/
+│   │   ├── studyPlanRoutes.js    # /api/study-plans routes
+│   │   ├── sessionRoutes.js      # /api/sessions routes
+│   │   └── quizRoutes.js         # /api/quizzes routes
+│   ├── .env                      # Environment configuration
+│   ├── .env.example              # Template environment variables
+│   ├── package.json              # Backend dependencies
+│   └── server.js                 # Express server entry point
+│
+├── frontend/
+│   ├── src/
+│   │   ├── components/
+│   │   │   ├── DemoBanner.jsx / .css  # Sticky demo warning banner
+│   │   │   └── Sidebar.jsx / .css     # Responsive navigation sidebar
+│   │   ├── pages/
+│   │   │   ├── Dashboard.jsx / .css   # Exam countdown, stats, today's tasks
+│   │   │   ├── StudyPlanner.jsx / .css# Form for generating AI study plan
+│   │   │   ├── StudyPlan.jsx / .css   # Day-by-day interactive calendar
+│   │   │   ├── Quiz.jsx / .css        # Topic-wise practice quizzes
+│   │   │   └── Progress.jsx / .css    # Comprehensive analytics
+│   │   ├── services/
+│   │   │   └── api.js                 # Axios API client
+│   │   ├── App.jsx / .css             # Core routing layout
+│   │   ├── index.css                  # CSS custom tokens & resets
+│   │   └── main.jsx                   # React root mount
+│   ├── index.html
+│   ├── package.json
+│   └── vite.config.js                 # Vite dev proxy configuration
+│
+└── README.md
+```
+
+---
+
+## 🚀 Windows Setup and Startup Commands
+
+### Prerequisites
+- [Node.js](https://nodejs.org/) (v18 or higher recommended)
+- [MongoDB Community Server](https://www.mongodb.com/try/download/community) running locally at `mongodb://127.0.0.1:27017` *(Optional: if MongoDB is not running, the application smoothly runs in Demo Mode)*.
+
+---
+
+### Step 1: Open Terminal (PowerShell or Command Prompt)
+
+Navigate to the project root:
+```powershell
+cd C:\ExamPrepAI
+```
+
+---
+
+### Step 2: Backend Setup & Startup
+
+1. Open a new terminal window and navigate to the backend:
+```powershell
+cd C:\ExamPrepAI\backend
+```
+
+2. Install dependencies (if not already installed):
+```powershell
+npm install
+```
+
+3. Ensure `.env` exists (default configuration):
+```powershell
+# In C:\ExamPrepAI\backend
+# Contents of .env:
+# PORT=5000
+# MONGO_URI=mongodb://127.0.0.1:27017/examprepai
+```
+
+4. Start the backend server:
+```powershell
+npm start
+```
+*The backend server will run on [http://localhost:5000](http://localhost:5000).*
+
+---
+
+### Step 3: Frontend Setup & Startup
+
+1. Open a second terminal window and navigate to the frontend:
+```powershell
+cd C:\ExamPrepAI\frontend
+```
+
+2. Install dependencies (if not already installed):
+```powershell
+npm install
+```
+
+3. Start the Vite development server:
+```powershell
+npm run dev
+```
+*The React frontend will be accessible at [http://localhost:3000](http://localhost:3000).*
+
+---
+
+## 📡 REST API Reference
+
+| Method | Endpoint | Description |
+|---|---|---|
+| `GET` | `/api/status` | Checks server health & MongoDB/Demo mode status |
+| `GET` | `/api/dashboard` | Returns exam countdown, syllabus %, and today's tasks |
+| `POST` | `/api/study-plans` | Generates a prioritized study plan with day-wise sessions |
+| `GET` | `/api/study-plans` | Lists all created study plans with sessions |
+| `GET` | `/api/study-plans/:id` | Returns a specific study plan and its schedule |
+| `PATCH` | `/api/sessions/:id/start` | Updates session status to `in-progress` |
+| `PATCH` | `/api/sessions/:id/complete`| Updates session status to `completed` |
+| `PATCH` | `/api/sessions/:id/miss` | Marks session as `missed` and auto-reschedules topic |
+| `GET` | `/api/quizzes/questions?subject=...` | Fetches randomized questions for a given subject |
+| `POST` | `/api/quizzes/submit` | Evaluates submitted answers and returns explanations |
+| `GET` | `/api/quizzes/results` | Returns history of quiz attempts |
+
+---
+
+## 🧪 Testing User Flows
+
+1. **Creating a Plan**:
+   - Go to **Study Planner** (`/planner`).
+   - Click **"⚡ Load Demo Preset"** to populate realistic computer science exam data in 1 click, or fill out custom subjects.
+   - Click **"🚀 Generate AI Study Plan"**.
+   - You will be automatically redirected to the **Day-by-Day Study Schedule** (`/plan/:id`).
+
+2. **Session Actions & Rescheduling**:
+   - Click **"▶ Start"** on any pending session.
+   - Click **"✓ Complete"** to record progress.
+   - Click **"Missed"** on any session — confirm the prompt, and the AI will auto-reschedule it to the next available slot within your daily hour limits.
+
+3. **Take a Quiz**:
+   - Navigate to **Quiz** (`/quiz`).
+   - Select **Java**, **DSA**, **DBMS**, or **Operating Systems**.
+   - Answer the multiple-choice questions and click **"✓ Submit Quiz"**.
+   - Review your score and read detailed conceptual explanations for each answer.
+
+4. **Review Progress**:
+   - Navigate to **Progress** (`/progress`) to inspect overall completion rates, session distribution, and quiz attempt history.

@@ -1,0 +1,307 @@
+const mongoose = require('mongoose');
+const QuizResult = require('../models/QuizResult');
+const sampleQuestions = require('../data/sampleQuestions');
+const { getIsDemoMode } = require('../config/db');
+
+// In-memory store for QuizResults in demo mode
+let demoQuizResults = [
+  {
+    _id: 'demo_quiz_001',
+    subject: 'DSA',
+    score: 8,
+    totalQuestions: 10,
+    answers: [
+      { question: 'What is the worst-case time complexity of standard QuickSort?', selectedAnswer: 'B', correctAnswer: 'B', isCorrect: true },
+      { question: 'What is the time complexity of Floyd Cycle Detection?', selectedAnswer: 'C', correctAnswer: 'C', isCorrect: true },
+      { question: 'Why cannot Dijkstra handle negative edge weights?', selectedAnswer: 'B', correctAnswer: 'B', isCorrect: true },
+      { question: 'In a binary min-heap, what is the insertion time complexity?', selectedAnswer: 'B', correctAnswer: 'B', isCorrect: true },
+      { question: '0/1 Knapsack time complexity?', selectedAnswer: 'A', correctAnswer: 'B', isCorrect: false },
+      { question: 'Data structure for Infix to Postfix?', selectedAnswer: 'B', correctAnswer: 'B', isCorrect: true },
+      { question: 'Difference between AVL and Red-Black tree?', selectedAnswer: 'A', correctAnswer: 'A', isCorrect: true },
+      { question: 'Graph condition for Topological Sort?', selectedAnswer: 'B', correctAnswer: 'B', isCorrect: true },
+      { question: 'Kruskal algorithm cycle detection structure?', selectedAnswer: 'B', correctAnswer: 'B', isCorrect: true },
+      { question: 'Hash table worst-case search complexity?', selectedAnswer: 'C', correctAnswer: 'A', isCorrect: false }
+    ],
+    createdAt: new Date(Date.now() - 24 * 60 * 60 * 1000)
+  },
+  {
+    _id: 'demo_quiz_002',
+    subject: 'Java',
+    score: 9,
+    totalQuestions: 10,
+    answers: [
+      { question: 'Difference between == and .equals()?', selectedAnswer: 'A', correctAnswer: 'A', isCorrect: true },
+      { question: 'HashMap bucket conversion in Java 8?', selectedAnswer: 'B', correctAnswer: 'B', isCorrect: true },
+      { question: 'Memory allocation of local variables vs objects?', selectedAnswer: 'B', correctAnswer: 'B', isCorrect: true },
+      { question: 'Checked exceptions in overriding methods?', selectedAnswer: 'C', correctAnswer: 'C', isCorrect: true },
+      { question: 'Primary effect of volatile keyword?', selectedAnswer: 'C', correctAnswer: 'C', isCorrect: true },
+      { question: 'When does finally block NOT execute?', selectedAnswer: 'C', correctAnswer: 'C', isCorrect: true },
+      { question: 'What is Generic Type Erasure?', selectedAnswer: 'B', correctAnswer: 'B', isCorrect: true },
+      { question: 'Contract between hashCode and equals?', selectedAnswer: 'B', correctAnswer: 'B', isCorrect: true },
+      { question: 'Why is String immutable?', selectedAnswer: 'A', correctAnswer: 'A', isCorrect: true },
+      { question: 'Default method collision resolution?', selectedAnswer: 'A', correctAnswer: 'B', isCorrect: false }
+    ],
+    createdAt: new Date(Date.now() - 48 * 60 * 60 * 1000)
+  }
+];
+
+/**
+ * Check if demo mode is active
+ */
+const isDemo = () => {
+  return getIsDemoMode() || !mongoose.connection || mongoose.connection.readyState !== 1;
+};
+
+/**
+ * Helper to match query subject case-insensitively
+ */
+const resolveSubjectKey = (requestedSubject) => {
+  if (!requestedSubject) return null;
+  const normalized = requestedSubject.trim().toLowerCase();
+
+  const keys = Object.keys(sampleQuestions);
+  for (const key of keys) {
+    if (key.toLowerCase() === normalized) {
+      return key;
+    }
+  }
+
+  // Common aliases
+  if (normalized === 'os') return 'Operating Systems';
+  if (normalized === 'operating-systems') return 'Operating Systems';
+  if (normalized === 'database' || normalized === 'sql') return 'DBMS';
+  if (normalized === 'algo' || normalized === 'algorithms' || normalized === 'data-structures') return 'DSA';
+
+  return null;
+};
+
+/**
+ * Helper: Fisher-Yates array shuffle
+ */
+const shuffleArray = (array) => {
+  const arr = [...array];
+  for (let i = arr.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [arr[i], arr[j]] = [arr[j], arr[i]];
+  }
+  return arr;
+};
+
+/**
+ * Controller: getQuestions
+ * Returns questions for a given subject (shuffled, without correctAnswer)
+ */
+const getQuestions = async (req, res) => {
+  try {
+    const { subject } = req.query;
+
+    const matchedKey = resolveSubjectKey(subject);
+    if (!matchedKey) {
+      return res.status(400).json({
+        success: false,
+        message: 'Invalid or missing subject query parameter. Please specify one of the available subjects.',
+        availableSubjects: Object.keys(sampleQuestions)
+      });
+    }
+
+    const questionList = sampleQuestions[matchedKey];
+    if (!questionList || questionList.length === 0) {
+      return res.status(404).json({
+        success: false,
+        message: `No questions found for subject: ${matchedKey}`
+      });
+    }
+
+    // Shuffle questions
+    const shuffled = shuffleArray(questionList);
+
+    // Sanitize: remove correctAnswer and explanation to prevent cheating
+    const sanitizedQuestions = shuffled.map((q) => ({
+      id: q.id,
+      question: q.question,
+      options: q.options
+    }));
+
+    return res.status(200).json({
+      success: true,
+      subject: matchedKey,
+      totalQuestions: sanitizedQuestions.length,
+      questions: sanitizedQuestions
+    });
+  } catch (error) {
+    console.error('Error in getQuestions:', error);
+    return res.status(500).json({
+      success: false,
+      message: 'Failed to retrieve questions',
+      error: error.message
+    });
+  }
+};
+
+/**
+ * Controller: submitQuiz
+ * Grades submitted answers against sampleQuestions, saves QuizResult,
+ * and returns score + per-question feedback with explanations.
+ */
+const submitQuiz = async (req, res) => {
+  try {
+    const { subject, answers } = req.body;
+
+    const matchedKey = resolveSubjectKey(subject);
+    if (!matchedKey) {
+      return res.status(400).json({
+        success: false,
+        message: 'Invalid or missing subject in submission payload.',
+        availableSubjects: Object.keys(sampleQuestions)
+      });
+    }
+
+    if (!answers || !Array.isArray(answers) || answers.length === 0) {
+      return res.status(400).json({
+        success: false,
+        message: 'Answers must be a non-empty array of { questionId, selectedAnswer }'
+      });
+    }
+
+    const questionPool = sampleQuestions[matchedKey];
+    // Index questions by ID for O(1) lookup
+    const questionMap = new Map();
+    questionPool.forEach((q) => questionMap.set(q.id, q));
+
+    let score = 0;
+    const feedback = [];
+
+    answers.forEach((ans) => {
+      const q = questionMap.get(ans.questionId);
+      if (q) {
+        // Normalize user selected answer: handle 'A', 'A) ...', or full option text
+        const cleanSelected = String(ans.selectedAnswer || '').trim().toUpperCase();
+        const expectedLetter = q.correctAnswer.toUpperCase();
+
+        const isCorrect =
+          cleanSelected === expectedLetter ||
+          cleanSelected.startsWith(`${expectedLetter})`) ||
+          cleanSelected.startsWith(expectedLetter);
+
+        if (isCorrect) {
+          score++;
+        }
+
+        feedback.push({
+          questionId: q.id,
+          question: q.question,
+          selectedAnswer: ans.selectedAnswer || 'Unanswered',
+          correctAnswer: q.correctAnswer,
+          isCorrect,
+          explanation: q.explanation
+        });
+      }
+    });
+
+    const totalQuestions = answers.length;
+    const percentage = totalQuestions > 0 ? Math.round((score / totalQuestions) * 100) : 0;
+
+    // Check Demo Mode vs Database Mode
+    if (isDemo()) {
+      const demoResult = {
+        _id: 'demo_quiz_' + Date.now(),
+        subject: matchedKey,
+        score,
+        totalQuestions,
+        answers: feedback.map((f) => ({
+          question: f.question,
+          selectedAnswer: f.selectedAnswer,
+          correctAnswer: f.correctAnswer,
+          isCorrect: f.isCorrect
+        })),
+        createdAt: new Date()
+      };
+
+      demoQuizResults.unshift(demoResult);
+
+      return res.status(200).json({
+        success: true,
+        demoMode: true,
+        message: 'Quiz evaluated in Demo Mode',
+        subject: matchedKey,
+        score,
+        totalQuestions,
+        percentage,
+        feedback,
+        resultId: demoResult._id
+      });
+    }
+
+    // Database mode: Persist QuizResult
+    const newResult = new QuizResult({
+      subject: matchedKey,
+      score,
+      totalQuestions,
+      answers: feedback.map((f) => ({
+        question: f.question,
+        selectedAnswer: f.selectedAnswer,
+        correctAnswer: f.correctAnswer,
+        isCorrect: f.isCorrect
+      }))
+    });
+
+    const savedResult = await newResult.save();
+
+    return res.status(200).json({
+      success: true,
+      demoMode: false,
+      subject: matchedKey,
+      score,
+      totalQuestions,
+      percentage,
+      feedback,
+      resultId: savedResult._id
+    });
+  } catch (error) {
+    console.error('Error in submitQuiz:', error);
+    return res.status(500).json({
+      success: false,
+      message: 'Failed to submit and grade quiz',
+      error: error.message
+    });
+  }
+};
+
+/**
+ * Controller: getResults
+ * Returns all past quiz results sorted by date descending.
+ */
+const getResults = async (req, res) => {
+  try {
+    if (isDemo()) {
+      return res.status(200).json({
+        success: true,
+        demoMode: true,
+        count: demoQuizResults.length,
+        results: demoQuizResults
+      });
+    }
+
+    const results = await QuizResult.find().sort({ createdAt: -1 });
+
+    return res.status(200).json({
+      success: true,
+      demoMode: false,
+      count: results.length,
+      results
+    });
+  } catch (error) {
+    console.error('Error in getResults:', error);
+    return res.status(500).json({
+      success: false,
+      message: 'Failed to retrieve quiz results',
+      error: error.message
+    });
+  }
+};
+
+module.exports = {
+  getQuestions,
+  submitQuiz,
+  getResults
+};
