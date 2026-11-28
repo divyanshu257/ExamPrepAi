@@ -61,6 +61,9 @@ const connectDB = async () => {
  * Getter helper for demoMode status
  */
 const getIsDemoMode = () => {
+  // Demo Mode whenever there is no live connection, so /api/status matches
+  // what the controllers actually do (they also fall back when readyState !== 1).
+  if (mongoose.connection.readyState !== 1) return true;
   return global.isDemoMode !== undefined ? global.isDemoMode : demoMode;
 };
 

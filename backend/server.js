@@ -146,6 +146,9 @@ const startServer = async () => {
   }
 };
 
-startServer();
+// Only listen when run directly (`npm start`), so tests can import the app.
+if (require.main === module) {
+  startServer();
+}
 
 module.exports = app;
