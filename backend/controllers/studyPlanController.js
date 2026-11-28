@@ -3,6 +3,7 @@ const StudyPlan = require('../models/StudyPlan');
 const Session = require('../models/Session');
 const QuizResult = require('../models/QuizResult');
 const { getIsDemoMode } = require('../config/db');
+const { ownedBy } = require('../middleware/auth');
 const { getStudyMaterialForTopic } = require('../data/studyMaterials');
 const { getQuestionsForTopic } = require('../data/topicQuestions');
 const syllabusTemplates = require('../data/syllabusTemplates');
@@ -389,13 +390,15 @@ const createStudyPlan = async (req, res) => {
       examName,
       examDate: targetDate,
       subjects,
-      dailyHours: hoursPerDay
+      dailyHours: hoursPerDay,
+      userId: req.user ? req.user.id : null
     });
     const savedPlan = await newPlan.save();
 
     const sessionDocs = generatedSessions.map((s) => ({
       ...s,
-      studyPlanId: savedPlan._id
+      studyPlanId: savedPlan._id,
+      userId: savedPlan.userId
     }));
     const savedSessions = await Session.insertMany(sessionDocs);
 
@@ -437,7 +440,7 @@ const getStudyPlans = async (req, res) => {
       });
     }
 
-    const plans = await StudyPlan.find().sort({ createdAt: -1 }).lean();
+    const plans = await StudyPlan.find(ownedBy(req)).sort({ createdAt: -1 }).lean();
     const plansWithSessions = await Promise.all(
       plans.map(async (p) => {
         const planSessions = await Session.find({ studyPlanId: p._id }).lean();
@@ -503,7 +506,7 @@ const getStudyPlanById = async (req, res) => {
       });
     }
 
-    const plan = await StudyPlan.findById(id);
+    const plan = await StudyPlan.findOne({ _id: id, ...ownedBy(req) });
     if (!plan) {
       return res.status(404).json({
         success: false,
@@ -748,10 +751,10 @@ const getDashboardData = async (req, res) => {
     }
 
     // Database mode: Find most recent active study plan
-    const latestPlan = await StudyPlan.findOne().sort({ createdAt: -1 });
+    const latestPlan = await StudyPlan.findOne(ownedBy(req)).sort({ createdAt: -1 });
 
     if (!latestPlan) {
-      const recentQuizzes = await QuizResult.find().sort({ createdAt: -1 }).limit(5).lean();
+      const recentQuizzes = await QuizResult.find(ownedBy(req)).sort({ createdAt: -1 }).limit(5).lean();
       return res.status(200).json({
         success: true,
         demoMode: false,
@@ -776,7 +779,7 @@ const getDashboardData = async (req, res) => {
     await autoRescheduleOverdueSessions(latestPlan._id);
 
     const allSessions = await Session.find({ studyPlanId: latestPlan._id }).sort({ date: 1 }).lean();
-    const recentQuizzes = await QuizResult.find().sort({ createdAt: -1 }).limit(10).lean();
+    const recentQuizzes = await QuizResult.find(ownedBy(req)).sort({ createdAt: -1 }).limit(10).lean();
 
     const startOfToday = new Date();
     startOfToday.setHours(0, 0, 0, 0);
@@ -840,9 +843,9 @@ const getAnalyticsData = async (req, res) => {
     }
 
     const [plans, sessions, quizResults] = await Promise.all([
-      StudyPlan.find().sort({ createdAt: -1 }).lean(),
-      Session.find().sort({ date: 1 }).lean(),
-      QuizResult.find().sort({ createdAt: -1 }).lean()
+      StudyPlan.find(ownedBy(req)).sort({ createdAt: -1 }).lean(),
+      Session.find(ownedBy(req)).sort({ date: 1 }).lean(),
+      QuizResult.find(ownedBy(req)).sort({ createdAt: -1 }).lean()
     ]);
 
     const analytics = computeAnalytics(plans, sessions, quizResults);
