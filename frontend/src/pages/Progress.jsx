@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import { getAnalytics, getStudyPlans } from '../services/api';
 import './Progress.css';
+import Icon from '../components/Icon';
 
 /* ─── Helpers ─────────────────────────────────────────── */
 const fmtHrs = (h) => (h == null ? '0.0' : Number(h).toFixed(1));
@@ -100,7 +101,7 @@ export default function Progress() {
           </p>
         </div>
         <div className="progress-header-actions">
-          <button className="btn btn-outline btn-sm" onClick={fetchData}>🔄 Refresh</button>
+          <button className="btn btn-outline btn-sm" onClick={fetchData}>Refresh</button>
         </div>
       </header>
 
@@ -112,8 +113,8 @@ export default function Progress() {
           <h2>No Progress Data Yet</h2>
           <p>Create a study plan or take a practice quiz to start seeing analytics here.</p>
           <div className="empty-actions">
-            <Link to="/planner" className="btn btn-primary">📝 Create Study Plan</Link>
-            <Link to="/quiz"    className="btn btn-secondary">📚 Take Practice Quiz</Link>
+            <Link to="/planner" className="btn btn-primary">Create Study Plan</Link>
+            <Link to="/quiz"    className="btn btn-secondary">Take Practice Quiz</Link>
           </div>
         </div>
       ) : (
@@ -123,14 +124,14 @@ export default function Progress() {
           <section className="analytics-section">
             <div className="section-title-row">
               <div className="section-title-left">
-                <span className="section-icon">📈</span>
+                <span className="section-icon"><Icon name="trend" /></span>
                 <h2>Study Overview</h2>
               </div>
             </div>
             <div className="stat-cards-grid">
 
               <div className="stat-card">
-                <div className="stat-card-icon">✅</div>
+                <div className="stat-card-icon icon-tone-success"><Icon name="check" /></div>
                 <div className="stat-card-body">
                   <span className="stat-card-value">{completedSessions}</span>
                   <span className="stat-card-label">Sessions Completed</span>
@@ -138,7 +139,7 @@ export default function Progress() {
               </div>
 
               <div className="stat-card">
-                <div className="stat-card-icon">🎯</div>
+                <div className="stat-card-icon icon-tone-primary"><Icon name="target" /></div>
                 <div className="stat-card-body">
                   <span className="stat-card-value">{syllabusCompletion}%</span>
                   <span className="stat-card-label">Syllabus Completion</span>
@@ -146,7 +147,7 @@ export default function Progress() {
               </div>
 
               <div className="stat-card">
-                <div className="stat-card-icon">⏱️</div>
+                <div className="stat-card-icon icon-tone-accent"><Icon name="clock" /></div>
                 <div className="stat-card-body">
                   <span className="stat-card-value">{fmtHrs(totalHoursLogged)}h</span>
                   <span className="stat-card-label">Total Hours Logged</span>
@@ -154,7 +155,7 @@ export default function Progress() {
               </div>
 
               <div className="stat-card">
-                <div className="stat-card-icon">🧠</div>
+                <div className="stat-card-icon icon-tone-info"><Icon name="quiz" /></div>
                 <div className="stat-card-body">
                   <span className="stat-card-value">{Math.round(avgAccuracy)}%</span>
                   <span className="stat-card-label">Quiz Accuracy</span>
@@ -168,7 +169,7 @@ export default function Progress() {
           <section className="analytics-section">
             <div className="section-title-row">
               <div className="section-title-left">
-                <span className="section-icon">📋</span>
+                <span className="section-icon"><Icon name="dashboard" /></span>
                 <h2>Session Breakdown</h2>
               </div>
               <span className="plans-active-tag">{totalSessions} total</span>
@@ -177,7 +178,7 @@ export default function Progress() {
             <div className="session-breakdown-grid">
               <div className="breakdown-pill pill-completed">
                 <span className="pill-count">{completedSessions}</span>
-                <span className="pill-label">✅ Completed</span>
+                <span className="pill-label">Completed</span>
               </div>
               <div className="breakdown-pill pill-progress">
                 <span className="pill-count">{inProgressSessions}</span>
@@ -185,15 +186,15 @@ export default function Progress() {
               </div>
               <div className="breakdown-pill pill-paused">
                 <span className="pill-count">{pausedSessions}</span>
-                <span className="pill-label">⏸ Paused</span>
+                <span className="pill-label">Paused</span>
               </div>
               <div className="breakdown-pill pill-missed">
                 <span className="pill-count">{missedSessions}</span>
-                <span className="pill-label">❌ Missed</span>
+                <span className="pill-label">Missed</span>
               </div>
               <div className="breakdown-pill pill-pending">
                 <span className="pill-count">{pendingSessions}</span>
-                <span className="pill-label">⏳ Pending</span>
+                <span className="pill-label">Pending</span>
               </div>
             </div>
 
@@ -219,7 +220,7 @@ export default function Progress() {
             <section className="analytics-section">
               <div className="section-title-row">
                 <div className="section-title-left">
-                  <span className="section-icon">📅</span>
+                  <span className="section-icon"><Icon name="calendar" /></span>
                   <h2>7-Day Study Hours</h2>
                 </div>
                 <div className="chart-legend">
@@ -254,7 +255,7 @@ export default function Progress() {
                 })}
               </div>
               <div className="weekly-summary-row">
-                <span>📆 This week: <strong>{fmtHrs(weeklyHours.actualHours)}h</strong> actual / <strong>{fmtHrs(weeklyHours.plannedHours)}h</strong> planned</span>
+                <span>This week: <strong>{fmtHrs(weeklyHours.actualHours)}h</strong> actual / <strong>{fmtHrs(weeklyHours.plannedHours)}h</strong> planned</span>
               </div>
             </section>
           )}
@@ -264,7 +265,7 @@ export default function Progress() {
             <section className="analytics-section">
               <div className="section-title-row">
                 <div className="section-title-left">
-                  <span className="section-icon">⚠️</span>
+                  <span className="section-icon"><Icon name="alert" /></span>
                   <h2>Weak Topics — Needs Attention</h2>
                 </div>
                 <span className="plans-active-tag">{weakTopics.length} identified</span>
@@ -281,7 +282,7 @@ export default function Progress() {
                     <div className="wt-topic">{wt.topic}</div>
                     <div className="wt-reason">{wt.reason}</div>
                     <Link to="/quiz" className="btn btn-sm btn-outline wt-action">
-                      📚 Practice Now
+                      Practice Now
                     </Link>
                   </div>
                 ))}
@@ -293,7 +294,7 @@ export default function Progress() {
           <section className="analytics-section">
             <div className="section-title-row">
               <div className="section-title-left">
-                <span className="section-icon">🧠</span>
+                <span className="section-icon"><Icon name="quiz" /></span>
                 <h2>Quiz Performance</h2>
               </div>
             </div>
@@ -301,7 +302,7 @@ export default function Progress() {
             {totalQuizzes === 0 ? (
               <div className="sub-empty-box">
                 <p>No quiz attempts yet. Test your understanding to see performance analytics!</p>
-                <Link to="/quiz" className="btn btn-secondary btn-sm">Take a Practice Quiz 📚</Link>
+                <Link to="/quiz" className="btn btn-secondary btn-sm">Take a Practice Quiz</Link>
               </div>
             ) : (
               <div className="quiz-analytics-card">
@@ -318,7 +319,7 @@ export default function Progress() {
                   <div className="highlight-divider" />
                   <div className="highlight-item">
                     <span className="highlight-val">
-                      {avgAccuracy >= 70 ? '🟢 Exam Ready' : avgAccuracy >= 50 ? '🟡 Progressing' : '🔴 Needs Focus'}
+                      {avgAccuracy >= 70 ? 'Exam Ready' : avgAccuracy >= 50 ? 'Progressing' : 'Needs Focus'}
                     </span>
                     <span className="highlight-lbl">Readiness Level</span>
                   </div>
@@ -352,7 +353,7 @@ export default function Progress() {
                                 </span>
                                 {r.source && (
                                   <span className="quiz-source-tag">
-                                    {r.source === 'ai' ? '🤖 AI' : '📖 Bank'}
+                                    {r.source === 'ai' ? 'AI' : 'Bank'}
                                   </span>
                                 )}
                               </td>
@@ -397,7 +398,7 @@ export default function Progress() {
             <section className="analytics-section">
               <div className="section-title-row">
                 <div className="section-title-left">
-                  <span className="section-icon">🎯</span>
+                  <span className="section-icon"><Icon name="target" /></span>
                   <h2>Study Plan Execution</h2>
                 </div>
                 <span className="plans-active-tag">

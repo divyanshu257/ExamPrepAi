@@ -4,10 +4,10 @@ import { getQuizTopics, generateTopicQuiz, getQuizQuestions, submitQuiz } from '
 import './Quiz.css';
 
 const SUBJECT_META = {
-  Java: { icon: '☕', color: '#ea580c', desc: 'OOP concepts, JVM architecture, Collections & Multithreading.' },
-  DSA: { icon: '🌲', color: '#4f46e5', desc: 'Arrays, Trees, Graphs, Dynamic Programming & Complexity.' },
-  DBMS: { icon: '🗄️', color: '#0891b2', desc: 'SQL queries, Normalization, ACID transactions & Indexing.' },
-  'Operating Systems': { icon: '💻', color: '#059669', desc: 'Process scheduling, Deadlocks, Virtual Memory & Paging.' },
+  Java: { icon: 'JV', color: '#D9774F', desc: 'OOP concepts, JVM architecture, Collections & Multithreading.' },
+  DSA: { icon: 'DS', color: '#8B3A7E', desc: 'Arrays, Trees, Graphs, Dynamic Programming & Complexity.' },
+  DBMS: { icon: 'DB', color: '#3E8EA8', desc: 'SQL queries, Normalization, ACID transactions & Indexing.' },
+  'Operating Systems': { icon: 'OS', color: '#2F9E74', desc: 'Process scheduling, Deadlocks, Virtual Memory & Paging.' },
 };
 
 export default function Quiz() {
@@ -227,7 +227,7 @@ export default function Quiz() {
         {/* Custom Topic Generator */}
         <section className="custom-topic-quiz-card">
           <div className="custom-quiz-head">
-            <h2>✨ Generate Quiz for Any Topic</h2>
+            <h2>Generate a quiz on any topic</h2>
             <p>Uses AI generation when configured, with automatic fallback to our curated CS question bank.</p>
           </div>
           <form className="custom-quiz-form" onSubmit={handleCustomSubmit}>
@@ -265,7 +265,7 @@ export default function Quiz() {
 
         {/* Topics from Student's Study Plans */}
         <section className="quiz-section-block">
-          <h2 className="quiz-section-heading">🎯 Your Study Plan Topics</h2>
+          <h2 className="quiz-section-heading">Your study plan topics</h2>
           {planTopics.length === 0 ? (
             <div className="quiz-empty-topics">
               <p>No active study plan topics found yet. <Link to="/planner">Create a study plan</Link> to see your personalized topics here.</p>
@@ -295,12 +295,12 @@ export default function Quiz() {
 
         {/* Core Subject Assessments */}
         <section className="quiz-section-block">
-          <h2 className="quiz-section-heading">📚 Core Subject Assessments</h2>
+          <h2 className="quiz-section-heading">Core subject tests</h2>
           <div className="subject-cards-grid">
             {coreSubjects.map((item) => {
               const meta = SUBJECT_META[item.subject] || {
-                icon: '📘',
-                color: '#4f46e5',
+                icon: item.subject.slice(0, 2).toUpperCase(),
+                color: '#8B3A7E',
                 desc: `Practice questions for ${item.subject}.`,
               };
               return (
@@ -309,7 +309,7 @@ export default function Quiz() {
                   className="subject-quiz-card"
                   onClick={() => handleStartSubjectQuiz(item.subject)}
                 >
-                  <div className="subject-card-icon" style={{ backgroundColor: `${meta.color}15` }}>
+                  <div className="subject-card-icon" style={{ backgroundColor: `${meta.color}1A`, color: meta.color }}>
                     <span className="card-emoji">{meta.icon}</span>
                   </div>
                   <h2 className="subject-card-title">{item.subject}</h2>
@@ -346,7 +346,7 @@ export default function Quiz() {
             <span className="quiz-subject-badge">{selectedSubject}</span>
             <span className="quiz-topic-label">{selectedTopic}</span>
             <span className="quiz-source-tag">
-              {quizSource === 'ai' ? '✨ AI Generated' : '📚 Question Bank'}
+              {quizSource === 'ai' ? 'AI generated' : 'Question bank'}
             </span>
           </div>
           <span className="answered-pill">{answeredCount} of {questions.length} Answered</span>
@@ -474,13 +474,13 @@ export default function Quiz() {
                   : handleStartSubjectQuiz(quizResult.subject)
               }
             >
-              🔄 Retake Quiz
+              Retake Quiz
             </button>
             <button className="btn btn-outline" onClick={handleResetToSelection}>
-              📚 Other Topics
+              Other Topics
             </button>
             <Link to="/progress" className="btn btn-secondary">
-              📈 View Progress
+              View Progress
             </Link>
           </div>
         </div>
@@ -531,7 +531,7 @@ export default function Quiz() {
 
                   {item.explanation && (
                     <div className="explanation-box">
-                      <span className="explanation-label">💡 Explanation:</span>
+                      <span className="explanation-label">Explanation:</span>
                       <p className="explanation-text">{item.explanation}</p>
                     </div>
                   )}

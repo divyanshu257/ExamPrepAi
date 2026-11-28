@@ -1,13 +1,14 @@
 import React, { useState } from 'react';
 import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
+import { BrandMark } from '../components/Sidebar';
 import './AuthPage.css';
 
 const FEATURES = [
-  { icon: '🧠', text: 'Study plans that put your weakest topics first' },
-  { icon: '⏱️', text: 'Study Room timer that tracks real study time' },
-  { icon: '🔁', text: 'Missed sessions rescheduled automatically' },
-  { icon: '📈', text: 'Quizzes and progress analytics' },
+  'Study plans that put your weakest topics first',
+  'Study Room timer that tracks real study time',
+  'Missed sessions rescheduled automatically',
+  'AI quizzes and progress analytics',
 ];
 
 /**
@@ -70,18 +71,20 @@ export default function AuthPage({ mode }) {
     <div className="auth-page">
       <section className="auth-brand-panel">
         <div className="auth-brand">
-          <span className="auth-brand-logo" role="img" aria-label="logo">🎓</span>
+          <span className="auth-brand-logo"><BrandMark /></span>
           <span className="auth-brand-name">ExamPrepAI</span>
         </div>
-        <h1 className="auth-brand-heading">Study smarter for your next exam.</h1>
+        <h1 className="auth-brand-heading">Study <em>smarter</em> for your next exam.</h1>
         <p className="auth-brand-sub">
           An adaptive study planner that turns your syllabus, scores and available hours into a day-by-day plan.
         </p>
         <ul className="auth-feature-list">
-          {FEATURES.map((f) => (
-            <li key={f.text}>
-              <span className="auth-feature-icon">{f.icon}</span>
-              <span>{f.text}</span>
+          {FEATURES.map((text) => (
+            <li key={text}>
+              <span className="auth-feature-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5" /></svg>
+              </span>
+              <span>{text}</span>
             </li>
           ))}
         </ul>

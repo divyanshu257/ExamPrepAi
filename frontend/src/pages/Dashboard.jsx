@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { getDashboard, startSession, resumeSession } from '../services/api';
 import StudyRoomModal from '../components/StudyRoomModal';
 import './Dashboard.css';
+import Icon from '../components/Icon';
 
 export default function Dashboard() {
   const [loading, setLoading] = useState(true);
@@ -168,7 +169,7 @@ export default function Dashboard() {
         <div className="stat-card">
           <div className="stat-header">
             <span className="stat-title">Days Until Exam</span>
-            <span className="stat-icon-wrapper countdown-icon">⏳</span>
+            <span className="stat-icon-wrapper countdown-icon"><Icon name="hourglass" /></span>
           </div>
           <div className="stat-value-group">
             <span className="stat-value">{daysUntilExam}</span>
@@ -184,7 +185,7 @@ export default function Dashboard() {
         <div className="stat-card">
           <div className="stat-header">
             <span className="stat-title">Syllabus Completion</span>
-            <span className="stat-icon-wrapper progress-icon">📈</span>
+            <span className="stat-icon-wrapper progress-icon"><Icon name="trend" /></span>
           </div>
           <div className="stat-value-group">
             <span className="stat-value">{Math.round(completionPercentage)}%</span>
@@ -201,7 +202,7 @@ export default function Dashboard() {
         <div className="stat-card">
           <div className="stat-header">
             <span className="stat-title">Weekly Study Logged</span>
-            <span className="stat-icon-wrapper hours-icon">⏱️</span>
+            <span className="stat-icon-wrapper hours-icon"><Icon name="clock" /></span>
           </div>
           <div className="stat-value-group">
             <span className="stat-value">{weeklyHours.actualHours}</span>
@@ -215,7 +216,7 @@ export default function Dashboard() {
         <div className="stat-card">
           <div className="stat-header">
             <span className="stat-title">Quiz Accuracy</span>
-            <span className="stat-icon-wrapper tasks-icon">🎯</span>
+            <span className="stat-icon-wrapper tasks-icon"><Icon name="target" /></span>
           </div>
           <div className="stat-value-group">
             <span className="stat-value">{d.avgQuizAccuracy || 0}%</span>
@@ -329,7 +330,7 @@ export default function Dashboard() {
                       <h3 className="session-topic">{session.topic}</h3>
                     </div>
                     <span className="session-duration">
-                      ⏱️ {session.durationMinutes || 60}m planned {loggedMins > 0 ? `(${loggedMins}m logged)` : ''}
+                      <Icon name="clock" /> {session.durationMinutes || 60}m planned {loggedMins > 0 ? `(${loggedMins}m logged)` : ''}
                     </span>
                   </div>
 
@@ -348,10 +349,10 @@ export default function Dashboard() {
                           {isUpdating
                             ? 'Opening...'
                             : session.status === 'in-progress'
-                            ? '📖 Open Study Room'
+                            ? 'Open Study Room'
                             : session.status === 'paused'
-                            ? '▶ Resume Study'
-                            : '▶ Start Session'}
+                            ? 'Resume Study'
+                            : 'Start Session'}
                         </button>
                       )}
 
@@ -380,7 +381,7 @@ export default function Dashboard() {
       <section className="dashboard-bottom-grid">
         <div className="bottom-panel-card">
           <div className="panel-head">
-            <h3>📅 Upcoming Sessions</h3>
+            <h3><Icon name="calendar" /> Upcoming Sessions</h3>
             {d.studyPlanId && <Link to={`/plan/${d.studyPlanId}`} className="panel-link">See All →</Link>}
           </div>
           {upcomingSessions.length === 0 ? (
@@ -405,7 +406,7 @@ export default function Dashboard() {
 
         <div className="bottom-panel-card">
           <div className="panel-head">
-            <h3>📝 Recent Quiz Performance</h3>
+            <h3><Icon name="quiz" /> Recent Quiz Performance</h3>
             <Link to="/quiz" className="panel-link">Take Quiz →</Link>
           </div>
           {recentQuizzes.length === 0 ? (

@@ -5,7 +5,7 @@
   left: 0;
   right: 0;
   bottom: 0;
-  background-color: rgba(15, 23, 42, 0.75);
+  background-color: rgba(31, 16, 36, 0.75);
   backdrop-filter: blur(4px);
   display: flex;
   align-items: center;
@@ -30,14 +30,14 @@
   display: flex;
   flex-direction: column;
   overflow: hidden;
-  border: 1px solid var(--border-color, #e2e8f0);
+  border: 1px solid var(--border-color, var(--border));
 }
 
 /* Modal Header */
 .study-modal-header {
   padding: 1.25rem 1.75rem;
   background: #ffffff;
-  border-bottom: 1px solid var(--border-color, #e2e8f0);
+  border-bottom: 1px solid var(--border-color, var(--border));
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -56,8 +56,8 @@
 }
 
 .badge-subject {
-  background: #ede9fe;
-  color: #6d28d9;
+  background: var(--primary-light);
+  color: var(--primary);
   font-weight: 600;
   font-size: 0.75rem;
   padding: 0.2rem 0.6rem;
@@ -65,8 +65,8 @@
 }
 
 .badge-difficulty {
-  background: #fef3c7;
-  color: #b45309;
+  background: var(--warning-light);
+  color: var(--warning-strong);
   font-size: 0.75rem;
   padding: 0.2rem 0.6rem;
   border-radius: 9999px;
@@ -76,7 +76,7 @@
 .modal-topic-title {
   font-size: 1.45rem;
   font-weight: 700;
-  color: var(--text-primary, #0f172a);
+  color: var(--text-primary, var(--text-main));
   margin: 0;
 }
 
@@ -85,10 +85,10 @@
   display: flex;
   align-items: center;
   gap: 0.75rem;
-  background: #f8fafc;
+  background: var(--surface-1);
   padding: 0.5rem 1rem;
   border-radius: 12px;
-  border: 1px solid #e2e8f0;
+  border: 1px solid var(--border);
 }
 
 .timer-display-group {
@@ -105,14 +105,14 @@
   font-family: 'Courier New', Courier, monospace;
   font-size: 1.25rem;
   font-weight: 800;
-  color: #1e293b;
+  color: var(--text-main);
   letter-spacing: 1px;
   line-height: 1.1;
 }
 
 .timer-target-sub {
   font-size: 0.72rem;
-  color: #64748b;
+  color: var(--text-muted);
   font-weight: 600;
 }
 
@@ -124,8 +124,8 @@
 
 .btn-ghost {
   background: transparent;
-  border: 1px solid #cbd5e1;
-  color: #475569;
+  border: 1px solid var(--border-strong);
+  color: var(--text-muted);
   font-weight: 700;
   cursor: pointer;
   border-radius: 6px;
@@ -133,14 +133,14 @@
 }
 
 .btn-ghost:hover {
-  background: #e2e8f0;
+  background: var(--border);
 }
 
 .modal-close-btn {
   background: transparent;
   border: none;
   font-size: 1.3rem;
-  color: #64748b;
+  color: var(--text-muted);
   cursor: pointer;
   padding: 0.4rem;
   border-radius: 8px;
@@ -148,16 +148,16 @@
 }
 
 .modal-close-btn:hover {
-  background: #f1f5f9;
-  color: #0f172a;
+  background: var(--surface-2);
+  color: var(--text-main);
 }
 
 /* Tabs */
 .study-modal-tabs {
   display: flex;
-  background: #f1f5f9;
+  background: var(--surface-2);
   padding: 0 1.5rem;
-  border-bottom: 1px solid #e2e8f0;
+  border-bottom: 1px solid var(--border);
   gap: 0.5rem;
 }
 
@@ -168,18 +168,18 @@
   padding: 0.85rem 1.25rem;
   font-size: 0.95rem;
   font-weight: 600;
-  color: #64748b;
+  color: var(--text-muted);
   cursor: pointer;
   transition: all 0.15s ease;
 }
 
 .tab-btn:hover {
-  color: #0f172a;
+  color: var(--text-main);
 }
 
 .tab-btn.active {
-  color: var(--primary, #4f46e5);
-  border-bottom-color: var(--primary, #4f46e5);
+  color: var(--primary, var(--primary));
+  border-bottom-color: var(--primary, var(--primary));
   background: #ffffff;
   border-top-left-radius: 8px;
   border-top-right-radius: 8px;
@@ -190,13 +190,13 @@
   flex: 1;
   overflow-y: auto;
   padding: 1.5rem 1.75rem;
-  background: #f8fafc;
+  background: var(--surface-1);
 }
 
 /* Material Cards */
 .material-card {
   background: #ffffff;
-  border: 1px solid #e2e8f0;
+  border: 1px solid var(--border);
   border-radius: 12px;
   padding: 1.25rem 1.5rem;
   margin-bottom: 1.25rem;
@@ -206,26 +206,26 @@
 .material-card h3 {
   font-size: 1.05rem;
   font-weight: 700;
-  color: #1e293b;
+  color: var(--text-main);
   margin-top: 0;
   margin-bottom: 0.75rem;
 }
 
 .overview-card {
-  border-left: 4px solid var(--primary, #4f46e5);
+  border-left: 4px solid var(--primary, var(--primary));
 }
 
 .overview-text {
   font-size: 1rem;
   line-height: 1.6;
-  color: #334155;
+  color: var(--text-secondary);
   margin: 0;
 }
 
 .concepts-list, .tips-list {
   margin: 0;
   padding-left: 1.25rem;
-  color: #334155;
+  color: var(--text-secondary);
   line-height: 1.6;
 }
 
@@ -234,7 +234,7 @@
 }
 
 .formulas-card {
-  border-left: 4px solid #0891b2;
+  border-left: 4px solid var(--info);
 }
 
 .rules-grid {
@@ -245,9 +245,9 @@
 
 .rule-badge-item code {
   display: block;
-  background: #ecfeff;
-  border: 1px solid #cffafe;
-  color: #0e7490;
+  background: var(--info-light);
+  border: 1px solid var(--info-light);
+  color: var(--info-text);
   padding: 0.6rem 0.9rem;
   border-radius: 8px;
   font-family: 'Fira Code', 'Courier New', Courier, monospace;
@@ -256,16 +256,16 @@
 }
 
 .code-card {
-  background: #0f172a;
-  border-color: #1e293b;
-  color: #f8fafc;
+  background: var(--text-main);
+  border-color: var(--text-main);
+  color: var(--surface-1);
   padding: 1rem 1.25rem;
 }
 
 .code-header {
   font-size: 0.85rem;
   font-weight: 600;
-  color: #94a3b8;
+  color: var(--text-light);
   margin-bottom: 0.5rem;
   text-transform: uppercase;
   letter-spacing: 0.5px;
@@ -277,38 +277,38 @@
   font-size: 0.9rem;
   line-height: 1.5;
   overflow-x: auto;
-  color: #38bdf8;
+  color: var(--accent);
 }
 
 .tips-card {
-  border-left: 4px solid #eab308;
-  background: #fffbeb;
+  border-left: 4px solid var(--warning);
+  background: var(--warning-light);
 }
 
 .tips-card h3 {
-  color: #854d0e;
+  color: var(--warning-text);
 }
 
 .summary-card {
-  background: #f0fdf4;
-  border: 1px solid #bbf7d0;
-  border-left: 4px solid #16a34a;
+  background: var(--success-light);
+  border: 1px solid var(--success-border);
+  border-left: 4px solid var(--success-strong);
 }
 
 .summary-card h3 {
-  color: #166534;
+  color: var(--success-text);
 }
 
 .summary-card p {
   margin: 0;
-  color: #14532d;
+  color: var(--success-text);
   line-height: 1.5;
 }
 
 /* Practice Questions Tab */
 .practice-header-card {
   background: #ffffff;
-  border: 1px solid #e2e8f0;
+  border: 1px solid var(--border);
   border-radius: 12px;
   padding: 1.25rem 1.5rem;
   margin-bottom: 1.5rem;
@@ -320,19 +320,19 @@
 .practice-header-card h2 {
   margin: 0 0 0.25rem 0;
   font-size: 1.2rem;
-  color: #0f172a;
+  color: var(--text-main);
 }
 
 .practice-header-card p {
   margin: 0;
-  color: #64748b;
+  color: var(--text-muted);
   font-size: 0.9rem;
 }
 
 .practice-score-pill {
-  background: #ecfdf5;
-  border: 1px solid #a7f3d0;
-  color: #065f46;
+  background: var(--success-light);
+  border: 1px solid var(--success-border);
+  color: var(--success-text);
   font-size: 1rem;
   padding: 0.5rem 1rem;
   border-radius: 9999px;
@@ -340,7 +340,7 @@
 
 .practice-qcard {
   background: #ffffff;
-  border: 1px solid #e2e8f0;
+  border: 1px solid var(--border);
   border-radius: 12px;
   padding: 1.25rem 1.5rem;
   margin-bottom: 1.25rem;
@@ -348,13 +348,13 @@
 }
 
 .qcard-correct {
-  border-color: #22c55e;
-  background: #f0fdf4;
+  border-color: var(--success-strong);
+  background: var(--success-light);
 }
 
 .qcard-wrong {
-  border-color: #ef4444;
-  background: #fef2f2;
+  border-color: var(--danger);
+  background: var(--danger-light);
 }
 
 .qcard-top {
@@ -368,7 +368,7 @@
   font-size: 0.75rem;
   font-weight: 700;
   text-transform: uppercase;
-  color: #64748b;
+  color: var(--text-muted);
 }
 
 .qcard-tag {
@@ -379,19 +379,19 @@
 }
 
 .tag-correct {
-  background: #dcfce7;
-  color: #15803d;
+  background: var(--success-light);
+  color: var(--success-text);
 }
 
 .tag-wrong {
-  background: #fee2e2;
-  color: #b91c1c;
+  background: var(--danger-light);
+  color: var(--danger-hover);
 }
 
 .qcard-prompt {
   font-size: 1rem;
   font-weight: 600;
-  color: #1e293b;
+  color: var(--text-main);
   margin: 0 0 1rem 0;
   line-height: 1.5;
 }
@@ -407,39 +407,39 @@
   align-items: center;
   gap: 0.75rem;
   padding: 0.75rem 1rem;
-  background: #f8fafc;
-  border: 1px solid #cbd5e1;
+  background: var(--surface-1);
+  border: 1px solid var(--border-strong);
   border-radius: 8px;
   cursor: pointer;
   text-align: left;
   transition: all 0.15s ease;
   font-size: 0.95rem;
-  color: #1e293b;
+  color: var(--text-main);
 }
 
 .practice-opt-btn:hover:not(:disabled) {
-  background: #f1f5f9;
-  border-color: var(--primary, #4f46e5);
+  background: var(--surface-2);
+  border-color: var(--primary, var(--primary));
 }
 
 .practice-opt-btn.opt-selected {
-  background: #eef2ff;
-  border-color: var(--primary, #4f46e5);
+  background: var(--primary-light);
+  border-color: var(--primary, var(--primary));
   font-weight: 600;
-  color: var(--primary, #4f46e5);
+  color: var(--primary, var(--primary));
 }
 
 .practice-opt-btn.opt-is-correct {
-  background: #dcfce7 !important;
-  border-color: #16a34a !important;
-  color: #14532d !important;
+  background: var(--success-light) !important;
+  border-color: var(--success-strong) !important;
+  color: var(--success-text) !important;
   font-weight: 700;
 }
 
 .practice-opt-btn.opt-is-wrong {
-  background: #fee2e2 !important;
-  border-color: #dc2626 !important;
-  color: #7f1d1d !important;
+  background: var(--danger-light) !important;
+  border-color: var(--danger-hover) !important;
+  color: var(--danger-text) !important;
 }
 
 .opt-letter {
@@ -449,7 +449,7 @@
   width: 24px;
   height: 24px;
   background: #ffffff;
-  border: 1px solid #cbd5e1;
+  border: 1px solid var(--border-strong);
   border-radius: 50%;
   font-size: 0.8rem;
   font-weight: 700;
@@ -467,7 +467,7 @@
 .practice-explanation-box {
   margin-top: 1rem;
   background: #ffffff;
-  border-left: 3px solid var(--primary, #4f46e5);
+  border-left: 3px solid var(--primary, var(--primary));
   padding: 0.75rem 1rem;
   border-radius: 0 8px 8px 0;
   font-size: 0.9rem;
@@ -475,12 +475,12 @@
 
 .expl-label {
   font-weight: 700;
-  color: var(--primary, #4f46e5);
+  color: var(--primary, var(--primary));
 }
 
 .expl-text {
   margin: 0.25rem 0 0 0;
-  color: #334155;
+  color: var(--text-secondary);
   line-height: 1.5;
 }
 
@@ -493,7 +493,7 @@
 /* Scratchpad Tab */
 .tab-pane-scratchpad {
   background: #ffffff;
-  border: 1px solid #e2e8f0;
+  border: 1px solid var(--border);
   border-radius: 12px;
   padding: 1.5rem;
 }
@@ -501,32 +501,32 @@
 .scratchpad-header h3 {
   margin: 0 0 0.25rem 0;
   font-size: 1.15rem;
-  color: #0f172a;
+  color: var(--text-main);
 }
 
 .scratchpad-header p {
   margin: 0 0 1rem 0;
-  color: #64748b;
+  color: var(--text-muted);
   font-size: 0.9rem;
 }
 
 .scratchpad-textarea {
   width: 100%;
-  border: 1px solid #cbd5e1;
+  border: 1px solid var(--border-strong);
   border-radius: 8px;
   padding: 1rem;
   font-family: inherit;
   font-size: 0.95rem;
-  color: #1e293b;
+  color: var(--text-main);
   line-height: 1.6;
   resize: vertical;
-  background: #fdfefe;
+  background: var(--card-hover);
 }
 
 .scratchpad-textarea:focus {
   outline: none;
-  border-color: var(--primary, #4f46e5);
-  box-shadow: 0 0 0 3px rgba(79, 70, 229, 0.15);
+  border-color: var(--primary, var(--primary));
+  box-shadow: 0 0 0 3px rgba(var(--primary-rgb), 0.15);
 }
 
 .scratchpad-footer {
@@ -537,7 +537,7 @@
 }
 
 .notes-saved-success {
-  color: #16a34a;
+  color: var(--success-strong);
   font-weight: 600;
   font-size: 0.9rem;
 }
@@ -546,7 +546,7 @@
 .study-modal-footer {
   padding: 1rem 1.75rem;
   background: #ffffff;
-  border-top: 1px solid #e2e8f0;
+  border-top: 1px solid var(--border);
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -556,11 +556,11 @@
   display: flex;
   gap: 1.25rem;
   font-size: 0.9rem;
-  color: #64748b;
+  color: var(--text-muted);
 }
 
 .footer-left-status strong {
-  color: #0f172a;
+  color: var(--text-main);
 }
 
 .footer-action-buttons {
@@ -572,8 +572,8 @@
   display: flex;
   align-items: center;
   gap: 0.65rem;
-  background: #f0fdf4;
-  border: 1px solid #bbf7d0;
+  background: var(--success-light);
+  border: 1px solid var(--success-border);
   padding: 0.45rem 0.85rem;
   border-radius: 8px;
 }
@@ -581,26 +581,26 @@
 .confirm-prompt-text {
   font-size: 0.88rem;
   font-weight: 600;
-  color: #166534;
+  color: var(--success-text);
 }
 
 .btn-miss-action {
-  color: #d97706;
-  border-color: #fcd34d;
+  color: var(--warning-strong);
+  border-color: var(--warning-border);
 }
 
 .btn-miss-action:hover {
-  background: #fef3c7;
-  border-color: #d97706;
+  background: var(--warning-light);
+  border-color: var(--warning-strong);
 }
 
 .btn-complete-action {
-  background: #10b981;
+  background: var(--secondary);
   color: #ffffff;
 }
 
 .btn-complete-action:hover {
-  background: #059669;
+  background: var(--secondary-hover);
 }
 
 .study-modal-loading, .study-modal-error {

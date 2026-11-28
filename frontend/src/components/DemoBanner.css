@@ -2,9 +2,9 @@
   position: sticky;
   top: 0;
   z-index: 1000;
-  background-color: #fef3c7;
-  color: #92400e;
-  border-bottom: 2px solid #f59e0b;
+  background-color: var(--warning-light);
+  color: var(--warning-text);
+  border-bottom: 2px solid var(--warning);
   padding: 0.625rem 1rem;
   text-align: center;
   font-size: 0.875rem;
