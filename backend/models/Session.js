@@ -68,6 +68,13 @@ const SessionSchema = new mongoose.Schema({
     type: String,
     default: ''
   },
+  // Owner of this document (null for data created before accounts existed / Demo Mode)
+  userId: {
+    type: mongoose.Schema.Types.ObjectId,
+    ref: 'User',
+    default: null,
+    index: true
+  },
   createdAt: {
     type: Date,
     default: Date.now

@@ -61,6 +61,13 @@ const StudyPlanSchema = new mongoose.Schema({
     default: 4,
     min: [1, 'Daily study hours must be at least 1']
   },
+  // Owner of this document (null for data created before accounts existed / Demo Mode)
+  userId: {
+    type: mongoose.Schema.Types.ObjectId,
+    ref: 'User',
+    default: null,
+    index: true
+  },
   createdAt: {
     type: Date,
     default: Date.now

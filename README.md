@@ -176,8 +176,13 @@ Tests use Jest + Supertest and run against the in-memory Demo Mode store, so Mon
 
 ## 📡 REST API Reference
 
+**Authentication:** when MongoDB is connected, every endpoint except `/api/status` and `/api/auth/register|login` needs an `Authorization: Bearer <token>` header, and each student only sees their own plans, sessions and quiz results. In Demo Mode no login is needed.
+
 | Method | Endpoint | Description |
 |---|---|---|
+| `POST` | `/api/auth/register` | Creates an account `{ name, email, password }` and returns a token |
+| `POST` | `/api/auth/login` | Logs in `{ email, password }` and returns a token |
+| `GET` | `/api/auth/me` | Returns the logged-in user |
 | `GET` | `/api/status` | Checks server health & MongoDB/Demo mode status |
 | `GET` | `/api/dashboard` | Returns exam countdown, syllabus %, charts data, and today's tasks |
 | `GET` | `/api/analytics` | Returns cross-plan session stats, 7-day hours, quiz accuracy & weak topics |

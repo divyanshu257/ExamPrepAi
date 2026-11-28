@@ -2,6 +2,7 @@ const mongoose = require('mongoose');
 const Session = require('../models/Session');
 const StudyPlan = require('../models/StudyPlan');
 const { getIsDemoMode } = require('../config/db');
+const { ownedBy } = require('../middleware/auth');
 const { getStudyMaterialForTopic } = require('../data/studyMaterials');
 const { getQuestionsForTopic } = require('../data/topicQuestions');
 const {
@@ -31,6 +32,14 @@ const isSameCalendarDay = (d1, d2) => {
 };
 
 /**
+ * Helper: find a session by ID that belongs to the logged-in user (null if not found / invalid ID).
+ */
+const findOwnedSession = async (req, id) => {
+  if (!mongoose.Types.ObjectId.isValid(id)) return null;
+  return Session.findOne({ _id: id, ...ownedBy(req) });
+};
+
+/**
  * Helper: Accumulate elapsed seconds into session.timeSpentSeconds if currently running.
  */
 const accumulateElapsedSeconds = (session) => {
@@ -44,7 +53,7 @@ const accumulateElapsedSeconds = (session) => {
 /**
  * Helper: Load a session from Demo store or MongoDB, or send appropriate 400/404 response.
  */
-const loadSession = async (id, res) => {
+const loadSession = async (id, res, req) => {
   if (isDemo()) {
     const demoSessions = getDemoSessions();
     const session = demoSessions.find((s) => String(s._id) === String(id));
@@ -60,7 +69,7 @@ const loadSession = async (id, res) => {
     return null;
   }
 
-  const session = await Session.findById(id);
+  const session = await findOwnedSession(req, id);
   if (!session) {
     res.status(404).json({ success: false, message: 'Session not found' });
     return null;
@@ -74,7 +83,7 @@ const loadSession = async (id, res) => {
  */
 const startSession = async (req, res) => {
   try {
-    const loaded = await loadSession(req.params.id, res);
+    const loaded = await loadSession(req.params.id, res, req);
     if (!loaded) return;
     const { session, demo } = loaded;
 
@@ -107,7 +116,7 @@ const startSession = async (req, res) => {
  */
 const pauseSession = async (req, res) => {
   try {
-    const loaded = await loadSession(req.params.id, res);
+    const loaded = await loadSession(req.params.id, res, req);
     if (!loaded) return;
     const { session, demo } = loaded;
 
@@ -137,7 +146,7 @@ const pauseSession = async (req, res) => {
  */
 const resumeSession = async (req, res) => {
   try {
-    const loaded = await loadSession(req.params.id, res);
+    const loaded = await loadSession(req.params.id, res, req);
     if (!loaded) return;
     const { session, demo } = loaded;
 
@@ -167,7 +176,7 @@ const resumeSession = async (req, res) => {
  */
 const completeSession = async (req, res) => {
   try {
-    const loaded = await loadSession(req.params.id, res);
+    const loaded = await loadSession(req.params.id, res, req);
     if (!loaded) return;
     const { session, demo } = loaded;
 
@@ -269,6 +278,7 @@ const missSession = async (req, res) => {
           rescheduledSession = {
             _id: 'demo_sess_resched_' + Date.now(),
             studyPlanId: session.studyPlanId,
+            userId: session.userId || null,
             date: new Date(candidate),
             subject: session.subject,
             topic: session.topic,
@@ -295,6 +305,7 @@ const missSession = async (req, res) => {
         rescheduledSession = {
           _id: 'demo_sess_resched_' + Date.now(),
           studyPlanId: session.studyPlanId,
+          userId: session.userId || null,
           date: new Date(bestFallbackDay),
           subject: session.subject,
           topic: session.topic,
@@ -339,7 +350,7 @@ const missSession = async (req, res) => {
       });
     }
 
-    const session = await Session.findById(id);
+    const session = await findOwnedSession(req, id);
     if (!session) {
       return res.status(404).json({
         success: false,
@@ -404,6 +415,7 @@ const missSession = async (req, res) => {
         // Slot found!
         rescheduledSession = new Session({
           studyPlanId: session.studyPlanId,
+          userId: session.userId || null,
           date: new Date(candidate),
           subject: session.subject,
           topic: session.topic,
@@ -426,6 +438,7 @@ const missSession = async (req, res) => {
       const allocated = Math.min(session.durationMinutes, maxRemainingCapacity);
       rescheduledSession = new Session({
         studyPlanId: session.studyPlanId,
+        userId: session.userId || null,
         date: new Date(bestFallbackDay),
         subject: session.subject,
         topic: session.topic,
@@ -495,7 +508,7 @@ const getSessionById = async (req, res) => {
       });
     }
 
-    let session = await Session.findById(id);
+    let session = await findOwnedSession(req, id);
     if (!session) {
       return res.status(404).json({ success: false, message: 'Session not found' });
     }
@@ -535,7 +548,7 @@ const saveSessionNotes = async (req, res) => {
       return res.status(200).json({ success: true, demoMode: true, notes: session.studentNotes });
     }
 
-    const session = await Session.findById(id);
+    const session = await findOwnedSession(req, id);
     if (!session) return res.status(404).json({ success: false, message: 'Session not found' });
     session.studentNotes = notes || '';
     await session.save();
@@ -567,7 +580,7 @@ const submitTopicPractice = async (req, res) => {
         questions = session.practiceQuestions || getQuestionsForTopic(session.topic, session.subject);
       }
     } else {
-      const session = await Session.findById(id);
+      const session = await findOwnedSession(req, id);
       if (session) {
         questions = session.practiceQuestions || getQuestionsForTopic(session.topic, session.subject);
       }
@@ -674,6 +687,7 @@ const autoRescheduleOverdueSessions = async (studyPlanId) => {
           demoSessions.push({
             _id: 'demo_sess_auto_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
             studyPlanId: s.studyPlanId,
+            userId: s.userId || null,
             date: new Date(candidate),
             subject: s.subject,
             topic: s.topic,
@@ -698,6 +712,7 @@ const autoRescheduleOverdueSessions = async (studyPlanId) => {
         demoSessions.push({
           _id: 'demo_sess_auto_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
           studyPlanId: s.studyPlanId,
+          userId: s.userId || null,
           date: new Date(bestDay),
           subject: s.subject,
           topic: s.topic,
@@ -777,6 +792,7 @@ const autoRescheduleOverdueSessions = async (studyPlanId) => {
       if (rem >= s.durationMinutes) {
         const newSess = new Session({
           studyPlanId: s.studyPlanId,
+          userId: s.userId || null,
           date: new Date(candidate),
           subject: s.subject,
           topic: s.topic,
@@ -800,6 +816,7 @@ const autoRescheduleOverdueSessions = async (studyPlanId) => {
     if (!placed && bestDay && maxCap >= 30) {
       const newSess = new Session({
         studyPlanId: s.studyPlanId,
+        userId: s.userId || null,
         date: new Date(bestDay),
         subject: s.subject,
         topic: s.topic,
@@ -828,6 +845,12 @@ const autoRescheduleOverdueSessions = async (studyPlanId) => {
 const reschedulePlanOverdue = async (req, res) => {
   try {
     const { id } = req.params;
+    if (req.user) {
+      const owned = mongoose.Types.ObjectId.isValid(id) && (await StudyPlan.exists({ _id: id, ...ownedBy(req) }));
+      if (!owned) {
+        return res.status(404).json({ success: false, message: 'Study plan not found' });
+      }
+    }
     const result = await autoRescheduleOverdueSessions(id);
     return res.status(200).json({
       success: true,

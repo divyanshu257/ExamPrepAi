@@ -4,6 +4,7 @@ const StudyPlan = require('../models/StudyPlan');
 const sampleQuestions = require('../data/sampleQuestions');
 const { getQuestionsForTopic } = require('../data/topicQuestions');
 const { getIsDemoMode } = require('../config/db');
+const { ownedBy } = require('../middleware/auth');
 const { getDemoStudyPlans } = require('./studyPlanController');
 
 // Cache for dynamically generated quizzes (token -> { questions, source, subject, topic })
@@ -216,7 +217,7 @@ const getQuizTopics = async (req, res) => {
     if (isDemo()) {
       plans = getDemoStudyPlans();
     } else {
-      plans = await StudyPlan.find().sort({ createdAt: -1 }).limit(5).lean();
+      plans = await StudyPlan.find(ownedBy(req)).sort({ createdAt: -1 }).limit(5).lean();
     }
 
     const planTopics = [];
@@ -441,6 +442,7 @@ const submitQuiz = async (req, res) => {
 
     // Database mode: Persist QuizResult
     const newResult = new QuizResult({
+      userId: req.user ? req.user.id : null,
       subject: resolvedSubject,
       topic: resolvedTopic,
       studyPlanId: mongoose.Types.ObjectId.isValid(studyPlanId) ? studyPlanId : null,
@@ -495,7 +497,7 @@ const getResults = async (req, res) => {
       });
     }
 
-    const results = await QuizResult.find().sort({ createdAt: -1 });
+    const results = await QuizResult.find(ownedBy(req)).sort({ createdAt: -1 });
 
     return res.status(200).json({
       success: true,

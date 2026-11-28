@@ -15,6 +15,8 @@ const { connectDB, isDemoMode, getIsDemoMode } = require('./config/db');
 const studyPlanRoutes = require('./routes/studyPlanRoutes');
 const sessionRoutes = require('./routes/sessionRoutes');
 const quizRoutes = require('./routes/quizRoutes');
+const authRoutes = require('./routes/authRoutes');
+const { requireAuth } = require('./middleware/auth');
 const { getDashboardData } = require('./controllers/studyPlanController');
 
 // Initialize express application
@@ -52,6 +54,12 @@ app.get('/api/status', (req, res) => {
 /**
  * API Routes Mount
  */
+// Public authentication endpoints (register / login / me)
+app.use('/api/auth', authRoutes);
+
+// Everything below requires a logged-in user (skipped automatically in Demo Mode)
+app.use('/api', requireAuth);
+
 // Study Plans and Dashboard endpoints
 app.use('/api/study-plans', studyPlanRoutes);
 app.get('/api/dashboard', getDashboardData);
