@@ -28,8 +28,8 @@
 
 .progress-alert-box {
   background-color: var(--danger-light);
-  border: 1px solid #fca5a5;
-  color: #991b1b;
+  border: 1px solid var(--danger-border);
+  color: var(--danger-text);
   padding: 0.75rem 1.25rem;
   border-radius: var(--radius-md);
   font-size: 0.875rem;
@@ -39,7 +39,7 @@
 /* Empty State Card */
 .progress-empty-card {
   background-color: var(--card);
-  border: 2px dashed #cbd5e1;
+  border: 2px dashed var(--border-strong);
   border-radius: var(--radius-lg);
   padding: 3.5rem 2rem;
   text-align: center;
@@ -173,7 +173,7 @@
 
 .progress-track-large {
   height: 12px;
-  background-color: #f1f5f9;
+  background-color: var(--surface-2);
   border-radius: var(--radius-full);
   overflow: hidden;
 }
@@ -202,22 +202,22 @@
 }
 
 .card-total {
-  background-color: #f8fafc;
-  border-color: #e2e8f0;
+  background-color: var(--surface-1);
+  border-color: var(--border);
 }
 
 .card-completed {
-  background-color: #f0fdf4;
-  border-color: #bbf7d0;
+  background-color: var(--success-light);
+  border-color: var(--success-border);
 }
 
 .card-completed .stat-card-number {
-  color: #166534;
+  color: var(--success-text);
 }
 
 .card-inprogress {
-  background-color: #eef2ff;
-  border-color: #c7d2fe;
+  background-color: var(--primary-light);
+  border-color: var(--primary-border);
 }
 
 .card-inprogress .stat-card-number {
@@ -225,8 +225,8 @@
 }
 
 .card-missed {
-  background-color: #fef2f2;
-  border-color: #fecaca;
+  background-color: var(--danger-light);
+  border-color: var(--danger-border);
 }
 
 .card-missed .stat-card-number {
@@ -275,7 +275,7 @@
 }
 
 .plan-summary-item {
-  background-color: #f8fafc;
+  background-color: var(--surface-1);
   border: 1px solid var(--border);
   border-radius: var(--radius-md);
   padding: 1rem;
@@ -333,8 +333,8 @@
 }
 
 .quiz-highlight-banner {
-  background: linear-gradient(135deg, #f8fafc 0%, #eef2ff 100%);
-  border: 1px solid #c7d2fe;
+  background: linear-gradient(135deg, var(--surface-1) 0%, var(--primary-light) 100%);
+  border: 1px solid var(--primary-border);
   border-radius: var(--radius-md);
   padding: 1.25rem 2rem;
   display: flex;
@@ -367,7 +367,7 @@
 .highlight-divider {
   width: 1px;
   height: 40px;
-  background-color: #cbd5e1;
+  background-color: var(--border-strong);
 }
 
 /* History Table */
@@ -455,7 +455,7 @@
   gap: 1.25rem;
 }
 
-.stat-card {
+.stat-cards-grid .stat-card {
   background-color: var(--card);
   border: 1px solid var(--border);
   border-radius: var(--radius-lg);
@@ -473,7 +473,7 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  background-color: var(--bg-subtle, #f1f5f9);
+  background-color: var(--bg-subtle, var(--surface-2));
   border-radius: var(--radius-md);
 }
 
@@ -529,9 +529,9 @@
 
 .pill-completed { border-bottom: 3px solid var(--secondary); }
 .pill-progress  { border-bottom: 3px solid var(--primary); }
-.pill-paused    { border-bottom: 3px solid #f59e0b; }
+.pill-paused    { border-bottom: 3px solid var(--warning); }
 .pill-missed    { border-bottom: 3px solid var(--danger); }
-.pill-pending   { border-bottom: 3px solid #94a3b8; }
+.pill-pending   { border-bottom: 3px solid var(--text-light); }
 
 .completion-bar-wrapper {
   background-color: var(--card);
@@ -550,7 +550,7 @@
 
 .completion-bar-track {
   height: 10px;
-  background-color: #e2e8f0;
+  background-color: var(--border);
   border-radius: var(--radius-full);
   overflow: hidden;
 }
@@ -580,7 +580,7 @@
   margin-right: 4px;
 }
 
-.dot-planned { background-color: #cbd5e1; }
+.dot-planned { background-color: var(--border-strong); }
 .dot-actual  { background-color: var(--primary); }
 
 .bar-chart-wrapper {
@@ -619,7 +619,7 @@
   transition: height 0.3s ease;
 }
 
-.bar-planned { background-color: #cbd5e1; }
+.bar-planned { background-color: var(--border-strong); }
 .bar-actual  { background-color: var(--primary); }
 
 .bar-label {
@@ -693,7 +693,7 @@
   font-size: 0.7rem;
   padding: 0.1rem 0.4rem;
   border-radius: 4px;
-  background-color: #f1f5f9;
+  background-color: var(--surface-2);
   color: var(--text-muted);
   font-weight: 600;
 }
@@ -755,7 +755,7 @@
 
 .plan-row-track {
   height: 8px;
-  background-color: #e2e8f0;
+  background-color: var(--border);
   border-radius: var(--radius-full);
   overflow: hidden;
 }
@@ -765,3 +765,30 @@
   border-radius: var(--radius-full);
   transition: width 0.3s ease;
 }
+
+/* SVG icons (replace emoji) */
+.section-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  border-radius: var(--radius-sm);
+  background-color: var(--primary-light);
+  color: var(--primary);
+}
+
+.section-icon .icon {
+  width: 18px;
+  height: 18px;
+}
+
+.stat-cards-grid .stat-card-icon .icon {
+  width: 22px;
+  height: 22px;
+}
+
+.icon-tone-success { background-color: var(--success-light); color: var(--success-strong); }
+.icon-tone-primary { background-color: var(--primary-light); color: var(--primary); }
+.icon-tone-accent { background-color: var(--accent-light); color: var(--accent-strong); }
+.icon-tone-info { background-color: var(--info-light); color: var(--info); }

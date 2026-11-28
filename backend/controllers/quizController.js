@@ -6,6 +6,7 @@ const { getQuestionsForTopic } = require('../data/topicQuestions');
 const { getIsDemoMode } = require('../config/db');
 const { ownedBy } = require('../middleware/auth');
 const { getDemoStudyPlans } = require('./studyPlanController');
+const { generateQuestionsWithAI } = require('../services/aiQuestions');
 
 // Cache for dynamically generated quizzes (token -> { questions, source, subject, topic })
 const generatedQuizCache = new Map();
@@ -146,68 +147,6 @@ const getQuestions = async (req, res) => {
 };
 
 /**
- * Helper: Call Gemini API if GEMINI_API_KEY is configured, otherwise return null to trigger fallback.
- */
-const generateQuestionsWithAI = async (subject, topic, difficulty = 3, count = 5) => {
-  const apiKey = process.env.GEMINI_API_KEY;
-  if (!apiKey || !apiKey.trim()) return null;
-
-  const prompt = `Generate ${count} college-level multiple-choice questions on the topic "${topic}" (Subject: "${subject}", Difficulty: ${difficulty}/5).
-Return ONLY a valid JSON array (no markdown fences) where each item has:
-- "id": short unique string
-- "question": string
-- "options": array of exactly 4 strings prefixed with "A) ", "B) ", "C) ", "D) "
-- "correctAnswer": one of "A", "B", "C", "D"
-- "explanation": concise conceptual explanation string`;
-
-  try {
-    const controller = new AbortController();
-    const timeout = setTimeout(() => controller.abort(), Number(process.env.GEMINI_TIMEOUT_MS) || 15000);
-    const model = (process.env.GEMINI_MODEL || 'gemini-3.8-flash').trim();
-    const resp = await fetch(
-      `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(apiKey.trim())}`,
-      {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        signal: controller.signal,
-        body: JSON.stringify({
-          contents: [{ parts: [{ text: prompt }] }],
-          generationConfig: {
-            temperature: 0.4,
-            // Low thinking keeps responses fast enough for a quiz screen
-            thinkingConfig: { thinkingLevel: 'low' }
-          }
-        })
-      }
-    );
-    clearTimeout(timeout);
-    if (!resp.ok) {
-      const body = await resp.text().catch(() => '');
-      console.warn(`Gemini request failed (${resp.status}) for model "${model}", using question-bank fallback:`, body.slice(0, 200));
-      return null;
-    }
-    const data = await resp.json();
-    const rawText = data?.candidates?.[0]?.content?.parts?.[0]?.text || '';
-    const cleaned = rawText.replace(/```json\s*/gi, '').replace(/```/g, '').trim();
-    const parsed = JSON.parse(cleaned);
-    if (!Array.isArray(parsed) || parsed.length === 0) return null;
-
-    return parsed
-      .filter((q) => q.question && Array.isArray(q.options) && q.options.length === 4 && q.correctAnswer)
-      .map((q, idx) => ({
-        id: q.id || `ai-${Date.now()}-${idx}`,
-        question: String(q.question),
-        options: q.options.map(String),
-        correctAnswer: String(q.correctAnswer).trim().toUpperCase().charAt(0),
-        explanation: String(q.explanation || 'Review the core concept for this topic.')
-      }));
-  } catch (err) {
-    console.warn('AI question generation failed, using question-bank fallback:', err.message);
-    return null;
-  }
-};
-
-/**
  * Controller: getQuizTopics
  * Returns topics from user's active study plans plus core CS subjects.
  */
@@ -267,7 +206,8 @@ const generateTopicQuiz = async (req, res) => {
     const requestedCount = Math.min(10, Math.max(1, Number(count) || 5));
 
     let source = 'ai';
-    let pool = await generateQuestionsWithAI(subject, topic, difficulty, requestedCount);
+    const aiResult = await generateQuestionsWithAI(subject, topic, difficulty, requestedCount);
+    let pool = aiResult ? aiResult.questions : null;
 
     if (!pool || pool.length === 0) {
       source = 'question-bank';

@@ -133,6 +133,7 @@ Default contents:
 PORT=5000
 MONGO_URI=mongodb://127.0.0.1:27017/examprepai
 GEMINI_API_KEY=   # Optional: enables AI-generated topic quizzes (falls back to question bank if unset)
+GROQ_API_KEY=     # Optional: backup AI provider, tried when Gemini fails
 ```
 Make sure the **MongoDB** Windows service is running (`Get-Service MongoDB`). When connected, the backend logs `LIVE MODE (MongoDB connected)` and no yellow Demo banner appears.
 
