@@ -4,6 +4,7 @@ import { getDashboard, startSession, resumeSession } from '../services/api';
 import StudyRoomModal from '../components/StudyRoomModal';
 import './Dashboard.css';
 import Icon from '../components/Icon';
+import ChartEmpty from '../components/ChartEmpty';
 
 export default function Dashboard() {
   const [loading, setLoading] = useState(true);
@@ -159,7 +160,7 @@ export default function Dashboard() {
         </div>
         {d.studyPlanId && (
           <Link to={`/plan/${d.studyPlanId}`} className="btn btn-outline view-plan-btn">
-            📋 View Full Schedule
+            <Icon name="calendar" /> View Full Schedule
           </Link>
         )}
       </header>
@@ -238,26 +239,30 @@ export default function Dashboard() {
             <h3>Syllabus Progress</h3>
             <span className="chart-meta">{d.completedSessions || 0} of {d.totalSessions || 0} sessions</span>
           </div>
-          <div className="donut-chart-wrap">
-            <svg width="110" height="110" viewBox="0 0 110 110" className="donut-svg">
-              <circle cx="55" cy="55" r={ringRadius} className="donut-track" />
-              <circle
-                cx="55"
-                cy="55"
-                r={ringRadius}
-                className="donut-fill"
-                strokeDasharray={ringCircumference}
-                strokeDashoffset={ringOffset}
-              />
-              <text x="55" y="60" textAnchor="middle" className="donut-text">
-                {completionPercentage}%
-              </text>
-            </svg>
-            <div className="donut-legend">
-              <div><span className="legend-dot dot-done"></span> Completed: <strong>{d.completedSessions || 0}</strong></div>
-              <div><span className="legend-dot dot-rem"></span> Remaining: <strong>{Math.max(0, (d.totalSessions || 0) - (d.completedSessions || 0))}</strong></div>
+          {!d.completedSessions ? (
+            <ChartEmpty icon="target" text="Complete your first session to see your syllabus progress." />
+          ) : (
+            <div className="donut-chart-wrap">
+              <svg width="110" height="110" viewBox="0 0 110 110" className="donut-svg">
+                <circle cx="55" cy="55" r={ringRadius} className="donut-track" />
+                <circle
+                  cx="55"
+                  cy="55"
+                  r={ringRadius}
+                  className="donut-fill"
+                  strokeDasharray={ringCircumference}
+                  strokeDashoffset={ringOffset}
+                />
+                <text x="55" y="60" textAnchor="middle" className="donut-text">
+                  {completionPercentage}%
+                </text>
+              </svg>
+              <div className="donut-legend">
+                <div><span className="legend-dot dot-done"></span> Completed: <strong>{d.completedSessions || 0}</strong></div>
+                <div><span className="legend-dot dot-rem"></span> Remaining: <strong>{Math.max(0, (d.totalSessions || 0) - (d.completedSessions || 0))}</strong></div>
+              </div>
             </div>
-          </div>
+          )}
         </div>
 
         {/* Chart 2: 7-Day Study Hours Bar Chart */}
@@ -266,33 +271,42 @@ export default function Dashboard() {
             <h3>7-Day Study Hours (Actual vs Planned)</h3>
             <span className="chart-meta">Weekly Total: {weeklyHours.actualHours}h logged</span>
           </div>
-          <div className="bar-chart-container">
-            {dailyStudyHoursList.map((day) => {
-              const plannedPct = Math.min(100, Math.round(((day.plannedHours || 0) / maxBarHours) * 100));
-              const actualPct = Math.min(100, Math.round(((day.actualHours || 0) / maxBarHours) * 100));
-              return (
-                <div key={day.date} className="bar-col">
-                  <div className="bar-pair">
-                    <div
-                      className="bar-fill bar-planned"
-                      style={{ height: `${plannedPct}%` }}
-                      title={`Planned: ${day.plannedHours}h`}
-                    />
-                    <div
-                      className="bar-fill bar-actual"
-                      style={{ height: `${actualPct}%` }}
-                      title={`Actual: ${day.actualHours}h`}
-                    />
-                  </div>
-                  <span className="bar-label">{day.dayLabel}</span>
-                </div>
-              );
-            })}
-          </div>
-          <div className="bar-legend">
-            <span><span className="legend-dot dot-planned"></span> Planned Hours</span>
-            <span><span className="legend-dot dot-actual"></span> Actual Logged Hours</span>
-          </div>
+          {!dailyStudyHoursList.some((day) => day.actualHours > 0) ? (
+            <ChartEmpty
+              icon="progress"
+              text={d.completedSessions ? 'No study time logged in the last 7 days.' : 'Complete your first session to see your study hours.'}
+            />
+          ) : (
+            <>
+              <div className="bar-chart-container">
+                {dailyStudyHoursList.map((day) => {
+                  const plannedPct = Math.min(100, Math.round(((day.plannedHours || 0) / maxBarHours) * 100));
+                  const actualPct = Math.min(100, Math.round(((day.actualHours || 0) / maxBarHours) * 100));
+                  return (
+                    <div key={day.date} className="bar-col">
+                      <div className="bar-pair">
+                        <div
+                          className="bar-fill bar-planned"
+                          style={{ height: `${plannedPct}%` }}
+                          title={`Planned: ${day.plannedHours}h`}
+                        />
+                        <div
+                          className="bar-fill bar-actual"
+                          style={{ height: `${actualPct}%` }}
+                          title={`Actual: ${day.actualHours}h`}
+                        />
+                      </div>
+                      <span className="bar-label">{day.dayLabel}</span>
+                    </div>
+                  );
+                })}
+              </div>
+              <div className="bar-legend">
+                <span><span className="legend-dot dot-planned"></span> Planned Hours</span>
+                <span><span className="legend-dot dot-actual"></span> Actual Logged Hours</span>
+              </div>
+            </>
+          )}
         </div>
       </section>
 

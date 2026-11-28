@@ -1,6 +1,8 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { createStudyPlan, getSyllabi } from '../services/api';
+import PlanList from '../components/PlanList';
+import Icon from '../components/Icon';
 import './StudyPlanner.css';
 
 export default function StudyPlanner() {
@@ -313,7 +315,7 @@ export default function StudyPlanner() {
               }}
               aria-label="Load syllabus template"
             >
-              <option value="" disabled>📚 Load Syllabus Template...</option>
+              <option value="" disabled>Load Syllabus Template...</option>
               {syllabi.map((s) => (
                 <option key={s.id} value={s.id}>{s.name}</option>
               ))}
@@ -325,14 +327,16 @@ export default function StudyPlanner() {
             onClick={loadDemoPreset}
             title="Fills the form with a sample engineering syllabus"
           >
-            ✨ Fill Demo Syllabus
+            <Icon name="sparkle" /> Fill Demo Syllabus
           </button>
         </div>
       </div>
 
+      <PlanList />
+
       {formError && (
         <div className="form-error-alert" role="alert">
-          <span className="error-alert-icon">⚠️</span>
+          <span className="error-alert-icon"><Icon name="alert" /></span>
           <span>{formError}</span>
         </div>
       )}
@@ -404,7 +408,7 @@ export default function StudyPlanner() {
               className="btn btn-primary btn-sm add-subject-top-btn"
               onClick={addSubject}
             >
-              ➕ Add Subject
+              <Icon name="plus" /> Add Subject
             </button>
           </div>
 
@@ -430,7 +434,7 @@ export default function StudyPlanner() {
                       onClick={() => removeSubject(subject.id)}
                       title="Remove this subject"
                     >
-                      🗑️ Remove Subject
+                      <Icon name="trash" /> Remove Subject
                     </button>
                   )}
                 </div>
@@ -444,7 +448,7 @@ export default function StudyPlanner() {
                       className="btn-add-topic"
                       onClick={() => addTopic(subject.id)}
                     >
-                      ➕ Add Topic
+                      <Icon name="plus" /> Add Topic
                     </button>
                   </div>
 
@@ -545,7 +549,7 @@ export default function StudyPlanner() {
               className="btn btn-outline"
               onClick={addSubject}
             >
-              ➕ Add Another Subject
+              <Icon name="plus" /> Add Another Subject
             </button>
           </div>
         </section>
@@ -553,14 +557,14 @@ export default function StudyPlanner() {
         {/* Submit Bar */}
         <div className="form-submit-bar">
           <p className="submit-hint">
-            💡 AI will balance high-difficulty and low-score topics earlier in your timeline.
+            <Icon name="info" /> AI will balance high-difficulty and low-score topics earlier in your timeline.
           </p>
           <button
             type="submit"
             className="btn btn-primary btn-large generate-btn"
             disabled={submitting}
           >
-            {submitting ? '🧠 Generating Study Plan...' : '🚀 Generate Study Plan'}
+            {submitting ? 'Generating Study Plan...' : 'Generate Study Plan'}
           </button>
         </div>
       </form>

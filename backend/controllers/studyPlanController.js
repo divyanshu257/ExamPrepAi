@@ -468,6 +468,51 @@ const getStudyPlans = async (req, res) => {
 };
 
 /**
+ * Controller: deleteStudyPlan
+ * Deletes a study plan and its sessions. Quiz results are kept as the student's history.
+ */
+const deleteStudyPlan = async (req, res) => {
+  try {
+    const { id } = req.params;
+
+    if (isDemo()) {
+      const index = demoStudyPlans.findIndex((p) => String(p._id) === String(id));
+      if (index === -1) {
+        return res.status(404).json({ success: false, demoMode: true, message: 'Study plan not found' });
+      }
+      // splice keeps the same array, which other controllers hold a reference to
+      demoStudyPlans.splice(index, 1);
+      const before = demoSessions.length;
+      demoSessions = demoSessions.filter((s) => String(s.studyPlanId) !== String(id));
+      return res.status(200).json({
+        success: true,
+        demoMode: true,
+        deletedSessions: before - demoSessions.length
+      });
+    }
+
+    if (!mongoose.Types.ObjectId.isValid(id)) {
+      return res.status(400).json({ success: false, message: 'Invalid study plan ID format' });
+    }
+
+    // ownedBy() makes sure a user can only delete their own plan
+    const plan = await StudyPlan.findOne({ _id: id, ...ownedBy(req) });
+    if (!plan) {
+      return res.status(404).json({ success: false, message: 'Study plan not found' });
+    }
+
+    // Sessions first: if this fails, the plan is still listed and delete can be retried
+    const { deletedCount } = await Session.deleteMany({ studyPlanId: plan._id });
+    await plan.deleteOne();
+
+    return res.status(200).json({ success: true, demoMode: false, deletedSessions: deletedCount });
+  } catch (error) {
+    console.error('Error in deleteStudyPlan:', error);
+    return res.status(500).json({ success: false, message: 'Failed to delete study plan' });
+  }
+};
+
+/**
  * Controller: getStudyPlanById
  * Returns study plan + its associated sessions. In demo mode, returns sample data.
  */
@@ -875,6 +920,7 @@ module.exports = {
   createStudyPlan,
   getStudyPlans,
   getStudyPlanById,
+  deleteStudyPlan,
   getDashboardData,
   getAnalyticsData,
   getSyllabi,

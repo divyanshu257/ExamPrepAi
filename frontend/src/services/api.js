@@ -53,6 +53,7 @@ export const getAnalytics = () => api.get('/analytics');
 export const createStudyPlan = (data) => api.post('/study-plans', data);
 export const getStudyPlans = () => api.get('/study-plans');
 export const getStudyPlan = (id) => api.get(`/study-plans/${id}`);
+export const deleteStudyPlan = (id) => api.delete(`/study-plans/${id}`);
 export const rescheduleOverdueSessions = (planId) => api.post(`/study-plans/${planId}/reschedule`);
 
 // Session Lifecycle & Study Room Endpoints

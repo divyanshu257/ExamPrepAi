@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { getAnalytics, getStudyPlans } from '../services/api';
 import './Progress.css';
 import Icon from '../components/Icon';
+import ChartEmpty from '../components/ChartEmpty';
 
 /* ─── Helpers ─────────────────────────────────────────── */
 const fmtHrs = (h) => (h == null ? '0.0' : Number(h).toFixed(1));
@@ -182,7 +183,7 @@ export default function Progress() {
               </div>
               <div className="breakdown-pill pill-progress">
                 <span className="pill-count">{inProgressSessions}</span>
-                <span className="pill-label">▶ In Progress</span>
+                <span className="pill-label">In Progress</span>
               </div>
               <div className="breakdown-pill pill-paused">
                 <span className="pill-count">{pausedSessions}</span>
@@ -228,35 +229,46 @@ export default function Progress() {
                   <span className="legend-dot dot-actual"  /> Actual
                 </div>
               </div>
-              <div className="bar-chart-wrapper">
-                {dailyHoursArr.map((day, i) => {
-                  const planned = day.plannedHours || 0;
-                  const actual  = day.actualHours  || 0;
-                  const dateLabel = day.date
-                    ? new Date(day.date).toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' })
-                    : `Day ${i + 1}`;
-                  return (
-                    <div key={i} className="bar-group">
-                      <div className="bar-pair">
-                        <div
-                          className="bar bar-planned"
-                          style={{ height: `${(planned / barMax) * 120}px` }}
-                          title={`Planned: ${fmtHrs(planned)}h`}
-                        />
-                        <div
-                          className="bar bar-actual"
-                          style={{ height: `${(actual / barMax) * 120}px` }}
-                          title={`Actual: ${fmtHrs(actual)}h`}
-                        />
-                      </div>
-                      <span className="bar-label">{dateLabel}</span>
-                    </div>
-                  );
-                })}
-              </div>
-              <div className="weekly-summary-row">
-                <span>This week: <strong>{fmtHrs(weeklyHours.actualHours)}h</strong> actual / <strong>{fmtHrs(weeklyHours.plannedHours)}h</strong> planned</span>
-              </div>
+              {!dailyHoursArr.some((day) => day.actualHours > 0) ? (
+                <div className="chart-empty-card">
+                  <ChartEmpty
+                    icon="progress"
+                    text={completedSessions ? 'No study time logged in the last 7 days.' : 'Complete your first session to see your study hours.'}
+                  />
+                </div>
+              ) : (
+                <>
+                  <div className="bar-chart-wrapper">
+                    {dailyHoursArr.map((day, i) => {
+                      const planned = day.plannedHours || 0;
+                      const actual  = day.actualHours  || 0;
+                      const dateLabel = day.date
+                        ? new Date(day.date).toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' })
+                        : `Day ${i + 1}`;
+                      return (
+                        <div key={i} className="bar-group">
+                          <div className="bar-pair">
+                            <div
+                              className="bar bar-planned"
+                              style={{ height: `${(planned / barMax) * 120}px` }}
+                              title={`Planned: ${fmtHrs(planned)}h`}
+                            />
+                            <div
+                              className="bar bar-actual"
+                              style={{ height: `${(actual / barMax) * 120}px` }}
+                              title={`Actual: ${fmtHrs(actual)}h`}
+                            />
+                          </div>
+                          <span className="bar-label">{dateLabel}</span>
+                        </div>
+                      );
+                    })}
+                  </div>
+                  <div className="weekly-summary-row">
+                    <span>This week: <strong>{fmtHrs(weeklyHours.actualHours)}h</strong> actual / <strong>{fmtHrs(weeklyHours.plannedHours)}h</strong> planned</span>
+                  </div>
+                </>
+              )}
             </section>
           )}
 
@@ -421,7 +433,7 @@ export default function Progress() {
                     <div key={plan._id} className="plan-row-card">
                       <div className="plan-row-top">
                         <div>
-                          <div className="plan-row-name">{plan.planName || 'Unnamed Plan'}</div>
+                          <div className="plan-row-name">{plan.examName || 'Unnamed Plan'}</div>
                           <div className="plan-row-meta">
                             Exam: {examDate}
                             {daysLeft != null && (

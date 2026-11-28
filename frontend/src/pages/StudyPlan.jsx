@@ -1,12 +1,16 @@
 import React, { useState, useEffect } from 'react';
-import { useParams, Link, useLocation } from 'react-router-dom';
-import { getStudyPlan, startSession, resumeSession, completeSession, missSession, rescheduleOverdueSessions } from '../services/api';
+import { useParams, Link, useLocation, useNavigate } from 'react-router-dom';
+import { getStudyPlan, startSession, resumeSession, completeSession, missSession, rescheduleOverdueSessions, deleteStudyPlan } from '../services/api';
+import { confirmDeletePlan } from '../utils/confirmDeletePlan';
+import Icon from '../components/Icon';
 import StudyRoomModal from '../components/StudyRoomModal';
 import './StudyPlan.css';
 
 export default function StudyPlan() {
   const { id } = useParams();
   const location = useLocation();
+  const navigate = useNavigate();
+  const [deleting, setDeleting] = useState(false);
   const [plan, setPlan] = useState(null);
   const [sessions, setSessions] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -108,6 +112,18 @@ export default function StudyPlan() {
       showNotification(err.response?.data?.message || 'Failed to reschedule session', 'error');
     } finally {
       setActionLoading(null);
+    }
+  };
+
+  const handleDeletePlan = async () => {
+    if (!confirmDeletePlan(plan.examName)) return;
+    try {
+      setDeleting(true);
+      await deleteStudyPlan(id);
+      navigate('/planner', { replace: true });
+    } catch (err) {
+      showNotification(err.response?.data?.message || 'Failed to delete the study plan', 'error');
+      setDeleting(false);
     }
   };
 
@@ -222,6 +238,9 @@ export default function StudyPlan() {
             <Link to="/quiz" className="btn btn-secondary btn-sm">
               Practice Quiz 📝
             </Link>
+            <button type="button" className="btn btn-delete btn-sm" onClick={handleDeletePlan} disabled={deleting}>
+              <Icon name="trash" /> {deleting ? 'Deleting...' : 'Delete Plan'}
+            </button>
           </div>
         </div>
 

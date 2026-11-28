@@ -390,3 +390,30 @@
     text-align: center;
   }
 }
+
+/* Keep icons centred with their labels */
+.btn-add-topic,
+.btn-remove-subject {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+}
+
+.btn-add-topic .icon,
+.btn-remove-subject .icon {
+  width: 14px;
+  height: 14px;
+}
+
+.planner-page p .icon,
+.planner-page span > .icon {
+  width: 16px;
+  height: 16px;
+  vertical-align: -3px;
+  margin-right: 0.3rem;
+}
+
+.demo-preset-btn .icon {
+  width: 16px;
+  height: 16px;
+}

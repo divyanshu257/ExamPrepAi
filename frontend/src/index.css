@@ -243,3 +243,18 @@ a:hover {
     transform: rotate(360deg);
   }
 }
+
+.btn-delete {
+  border: 1px solid var(--danger-border);
+  color: var(--danger-text);
+  background: transparent;
+}
+
+.btn-delete:hover:not(:disabled) {
+  background: var(--danger-light);
+}
+
+.btn .icon {
+  width: 16px;
+  height: 16px;
+}
