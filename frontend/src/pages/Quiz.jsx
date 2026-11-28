@@ -1,210 +1,99 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
-import { getQuizQuestions, submitQuiz } from '../services/api';
+import { getQuizTopics, generateTopicQuiz, getQuizQuestions, submitQuiz } from '../services/api';
 import './Quiz.css';
 
-const DEFAULT_SUBJECTS = [
-  {
-    id: 'Java',
-    title: 'Java Programming',
-    icon: '☕',
-    description: 'OOP concepts, JVM architecture, Collections framework, and Multithreading.',
-    color: '#ea580c',
-  },
-  {
-    id: 'DSA',
-    title: 'Data Structures & Algorithms',
-    icon: '🌲',
-    description: 'Arrays, Linked Lists, Trees, Graphs, Dynamic Programming & Complexity.',
-    color: '#4f46e5',
-  },
-  {
-    id: 'DBMS',
-    title: 'Database Management Systems',
-    icon: '🗄️',
-    description: 'Relational model, SQL queries, Normalization, ACID transactions & Indexing.',
-    color: '#0891b2',
-  },
-  {
-    id: 'Operating Systems',
-    title: 'Operating Systems',
-    icon: '💻',
-    description: 'Process scheduling, Deadlocks, Virtual Memory, Paging & File systems.',
-    color: '#059669',
-  },
-];
-
-// Curated backup questions if backend returns empty or in offline demo mode
-const FALLBACK_QUESTIONS = {
-  Java: [
-    {
-      id: 'j1',
-      question: 'Which of the following is NOT a feature of Java?',
-      options: [
-        'Object-oriented',
-        'Use of explicit pointers',
-        'Portable & Platform-independent',
-        'Automatic Garbage Collection',
-      ],
-      correctAnswer: 1,
-      explanation: 'Java deliberately avoids explicit pointer arithmetic to enhance memory safety and eliminate pointer-related errors.',
-    },
-    {
-      id: 'j2',
-      question: 'What is the default value of a boolean variable declared as an instance member in Java?',
-      options: ['true', 'false', '0', 'null'],
-      correctAnswer: 1,
-      explanation: 'In Java, primitive boolean instance variables default to false.',
-    },
-    {
-      id: 'j3',
-      question: 'Which collection class allows unique elements and stores them in sorted order?',
-      options: ['HashSet', 'LinkedHashSet', 'TreeSet', 'ArrayList'],
-      correctAnswer: 2,
-      explanation: 'TreeSet implements SortedSet and maintains elements in ascending natural order or by a custom Comparator.',
-    },
-    {
-      id: 'j4',
-      question: 'Which method is called to execute a thread in Java?',
-      options: ['run()', 'start()', 'execute()', 'init()'],
-      correctAnswer: 1,
-      explanation: 'Calling start() causes the JVM to spawn a new thread of execution and invoke run().',
-    },
-    {
-      id: 'j5',
-      question: 'Which keyword prevents a class from being inherited in Java?',
-      options: ['static', 'abstract', 'final', 'sealed'],
-      correctAnswer: 2,
-      explanation: 'A class declared with the final keyword cannot be subclassed or extended.',
-    },
-  ],
-  DSA: [
-    {
-      id: 'd1',
-      question: 'What is the worst-case time complexity of standard QuickSort?',
-      options: ['O(n)', 'O(n log n)', 'O(n²)', 'O(log n)'],
-      correctAnswer: 2,
-      explanation: 'QuickSort has a worst-case time complexity of O(n²) when the chosen pivot is consistently the smallest or largest element.',
-    },
-    {
-      id: 'd2',
-      question: 'Which data structure follows the LIFO (Last In First Out) principle?',
-      options: ['Queue', 'Stack', 'Linked List', 'Heap'],
-      correctAnswer: 1,
-      explanation: 'A Stack is a LIFO data structure where the last item pushed is the first item popped.',
-    },
-    {
-      id: 'd3',
-      question: 'In a Binary Search Tree (BST), what traversal yields elements in non-decreasing sorted order?',
-      options: ['Preorder', 'Inorder', 'Postorder', 'Level Order'],
-      correctAnswer: 1,
-      explanation: 'An Inorder traversal (Left, Root, Right) of any valid BST visits nodes in strictly ascending numerical order.',
-    },
-    {
-      id: 'd4',
-      question: 'Which algorithm is best suited for finding the shortest path in a graph with non-negative edge weights?',
-      options: ['Bellman-Ford', "Dijkstra's Algorithm", "Floyd-Warshall", "Kruskal's Algorithm"],
-      correctAnswer: 1,
-      explanation: "Dijkstra's algorithm finds single-source shortest paths in O((V + E) log V) with non-negative edge weights.",
-    },
-    {
-      id: 'd5',
-      question: 'What is the average time complexity to lookup a key in a well-balanced Hash Table?',
-      options: ['O(1)', 'O(log n)', 'O(n)', 'O(n log n)'],
-      correctAnswer: 0,
-      explanation: 'Hash tables achieve average O(1) constant time lookups using an effective uniform hash function.',
-    },
-  ],
-  DBMS: [
-    {
-      id: 'db1',
-      question: 'Which normal form eliminates partial functional dependencies on a candidate key?',
-      options: ['1NF', '2NF', '3NF', 'BCNF'],
-      correctAnswer: 1,
-      explanation: 'Second Normal Form (2NF) requires 1NF and guarantees no non-prime attribute is partially dependent on any candidate key.',
-    },
-    {
-      id: 'db2',
-      question: 'What does the "I" in ACID properties stand for?',
-      options: ['Inheritance', 'Indexability', 'Isolation', 'Integrity'],
-      correctAnswer: 2,
-      explanation: 'Isolation ensures that concurrently running transactions do not interfere with each other.',
-    },
-    {
-      id: 'db3',
-      question: 'Which SQL clause is used to filter records resulting from an aggregate GROUP BY query?',
-      options: ['WHERE', 'ORDER BY', 'HAVING', 'FILTER'],
-      correctAnswer: 2,
-      explanation: 'HAVING filters aggregated groups, whereas WHERE filters individual rows before aggregation occurs.',
-    },
-    {
-      id: 'db4',
-      question: 'What type of key uniquely identifies a record and CANNOT contain null values?',
-      options: ['Foreign Key', 'Primary Key', 'Candidate Key', 'Composite Key'],
-      correctAnswer: 1,
-      explanation: 'A Primary Key must uniquely identify every row and cannot contain null values by entity integrity constraint.',
-    },
-    {
-      id: 'db5',
-      question: 'Which index type is physically organized in the same order as the actual table data rows?',
-      options: ['Clustered Index', 'Non-clustered Index', 'Bitmap Index', 'Hash Index'],
-      correctAnswer: 0,
-      explanation: 'A Clustered Index determines the actual physical order of data rows stored on disk within a table.',
-    },
-  ],
-  'Operating Systems': [
-    {
-      id: 'os1',
-      question: 'Which condition is NOT one of Coffman’s 4 necessary conditions for deadlock?',
-      options: ['Mutual Exclusion', 'Hold and Wait', 'Preemption Allowed', 'Circular Wait'],
-      correctAnswer: 2,
-      explanation: 'The condition is "No Preemption". If resources can be preempted, deadlocks can be broken.',
-    },
-    {
-      id: 'os2',
-      question: 'What is the phenomenon where page fault frequency increases when additional page frames are allocated in FIFO?',
-      options: ["Amdahl's Law", "Belady's Anomaly", 'Thrashing', 'Starvation'],
-      correctAnswer: 1,
-      explanation: "Belady's Anomaly occurs in FIFO page replacement where increasing frames can result in more page faults.",
-    },
-    {
-      id: 'os3',
-      question: 'What is the state of a process when it is waiting for an I/O event to finish?',
-      options: ['Running', 'Ready', 'Blocked / Waiting', 'Terminated'],
-      correctAnswer: 2,
-      explanation: 'When a process requests an I/O operation, it transitions from Running to the Blocked or Waiting state.',
-    },
-    {
-      id: 'os4',
-      question: 'Which CPU scheduling algorithm is non-preemptive and selects the process with lowest execution burst time?',
-      options: ['Round Robin', 'SJF (Shortest Job First)', 'SRTF', 'Priority Preemptive'],
-      correctAnswer: 1,
-      explanation: 'Standard SJF is non-preemptive and chooses the ready job with the shortest CPU burst time.',
-    },
-    {
-      id: 'os5',
-      question: 'What synchronization primitive consists of an integer value with atomic wait() and signal() operations?',
-      options: ['Mutex', 'Semaphore', 'Spinlock', 'Condition Variable'],
-      correctAnswer: 1,
-      explanation: 'A Semaphore (invented by Edsger Dijkstra) is an integer variable accessed only through atomic wait/P and signal/V operations.',
-    },
-  ],
+const SUBJECT_META = {
+  Java: { icon: '☕', color: '#ea580c', desc: 'OOP concepts, JVM architecture, Collections & Multithreading.' },
+  DSA: { icon: '🌲', color: '#4f46e5', desc: 'Arrays, Trees, Graphs, Dynamic Programming & Complexity.' },
+  DBMS: { icon: '🗄️', color: '#0891b2', desc: 'SQL queries, Normalization, ACID transactions & Indexing.' },
+  'Operating Systems': { icon: '💻', color: '#059669', desc: 'Process scheduling, Deadlocks, Virtual Memory & Paging.' },
 };
 
 export default function Quiz() {
-  // State 1: 'selection', State 2: 'active', State 3: 'results'
+  // 'selection' | 'active' | 'results'
   const [viewState, setViewState] = useState('selection');
-  const [selectedSubject, setSelectedSubject] = useState(null);
+  const [topicsLoading, setTopicsLoading] = useState(true);
+  const [topicsError, setTopicsError] = useState(null);
+  const [planTopics, setPlanTopics] = useState([]);
+  const [coreSubjects, setCoreSubjects] = useState([]);
+
+  // Custom Topic Generator Form
+  const [customSubject, setCustomSubject] = useState('');
+  const [customTopic, setCustomTopic] = useState('');
+  const [customDifficulty, setCustomDifficulty] = useState(3);
+
+  // Active Quiz State
+  const [selectedSubject, setSelectedSubject] = useState('');
+  const [selectedTopic, setSelectedTopic] = useState('General');
+  const [selectedPlanId, setSelectedPlanId] = useState(null);
+  const [quizToken, setQuizToken] = useState(null);
+  const [quizSource, setQuizSource] = useState('question-bank');
   const [questions, setQuestions] = useState([]);
   const [currentIndex, setCurrentIndex] = useState(0);
   const [userAnswers, setUserAnswers] = useState({});
   const [loading, setLoading] = useState(false);
+  const [quizError, setQuizError] = useState(null);
   const [submitting, setSubmitting] = useState(false);
   const [quizResult, setQuizResult] = useState(null);
 
-  // Start Quiz for selected subject
-  const handleSelectSubject = async (subject) => {
+  useEffect(() => {
+    let isMounted = true;
+    const loadTopics = async () => {
+      try {
+        setTopicsLoading(true);
+        setTopicsError(null);
+        const res = await getQuizTopics();
+        if (isMounted) {
+          setPlanTopics(res.data?.planTopics || []);
+          setCoreSubjects(res.data?.coreSubjects || []);
+        }
+      } catch (err) {
+        if (isMounted) {
+          setTopicsError(err.response?.data?.message || 'Unable to connect to quiz server.');
+        }
+      } finally {
+        if (isMounted) setTopicsLoading(false);
+      }
+    };
+    loadTopics();
+    return () => { isMounted = false; };
+  }, []);
+
+  const handleStartTopicQuiz = async ({ subject, topic, difficulty = 3, studyPlanId = null }) => {
     setSelectedSubject(subject);
+    setSelectedTopic(topic);
+    setSelectedPlanId(studyPlanId);
+    setQuizError(null);
+    setLoading(true);
+    setCurrentIndex(0);
+    setUserAnswers({});
+    setQuizResult(null);
+
+    try {
+      const res = await generateTopicQuiz({ subject, topic, difficulty, count: 5 });
+      const fetchedQuestions = res.data?.questions || [];
+      if (fetchedQuestions.length === 0) {
+        throw new Error('No questions returned for this topic.');
+      }
+      setQuizToken(res.data?.quizToken || null);
+      setQuizSource(res.data?.source || 'question-bank');
+      setQuestions(fetchedQuestions);
+      setViewState('active');
+    } catch (err) {
+      setQuizError(err.response?.data?.message || err.message || 'Failed to generate quiz questions.');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleStartSubjectQuiz = async (subject) => {
+    setSelectedSubject(subject);
+    setSelectedTopic('Full Subject Assessment');
+    setSelectedPlanId(null);
+    setQuizToken(null);
+    setQuizSource('question-bank');
+    setQuizError(null);
     setLoading(true);
     setCurrentIndex(0);
     setUserAnswers({});
@@ -212,21 +101,27 @@ export default function Quiz() {
 
     try {
       const res = await getQuizQuestions(subject);
-      const fetchedQuestions = res.data?.questions || res.data;
-      if (Array.isArray(fetchedQuestions) && fetchedQuestions.length > 0) {
-        setQuestions(fetchedQuestions);
-      } else {
-        // Fallback to local high-quality questions
-        setQuestions(FALLBACK_QUESTIONS[subject] || FALLBACK_QUESTIONS['DSA']);
+      const fetchedQuestions = res.data?.questions || [];
+      if (fetchedQuestions.length === 0) {
+        throw new Error(`No questions available for ${subject}.`);
       }
+      setQuestions(fetchedQuestions);
       setViewState('active');
     } catch (err) {
-      console.warn('API error fetching quiz, using fallback questions:', err);
-      setQuestions(FALLBACK_QUESTIONS[subject] || FALLBACK_QUESTIONS['DSA']);
-      setViewState('active');
+      setQuizError(err.response?.data?.message || err.message || 'Failed to load subject quiz.');
     } finally {
       setLoading(false);
     }
+  };
+
+  const handleCustomSubmit = (e) => {
+    e.preventDefault();
+    if (!customTopic.trim()) return;
+    handleStartTopicQuiz({
+      subject: customSubject.trim() || 'Computer Science',
+      topic: customTopic.trim(),
+      difficulty: Number(customDifficulty) || 3,
+    });
   };
 
   const handleSelectOption = (optionIndex) => {
@@ -236,22 +131,10 @@ export default function Quiz() {
     });
   };
 
-  const handleNext = () => {
-    if (currentIndex < questions.length - 1) {
-      setCurrentIndex(currentIndex + 1);
-    }
-  };
-
-  const handlePrevious = () => {
-    if (currentIndex > 0) {
-      setCurrentIndex(currentIndex - 1);
-    }
-  };
-
   const handleSubmitQuiz = async () => {
     const submissionAnswers = questions.map((q, idx) => {
       const chosenOptIdx = userAnswers[idx];
-      const chosenLetter = chosenOptIdx !== undefined ? ['A', 'B', 'C', 'D'][chosenOptIdx] : null;
+      const chosenLetter = chosenOptIdx !== undefined ? ['A', 'B', 'C', 'D'][chosenOptIdx] : 'Unanswered';
       return {
         questionId: q.id || q._id,
         selectedAnswer: chosenLetter,
@@ -260,8 +143,12 @@ export default function Quiz() {
 
     try {
       setSubmitting(true);
+      setQuizError(null);
       const res = await submitQuiz({
         subject: selectedSubject,
+        topic: selectedTopic,
+        studyPlanId: selectedPlanId,
+        quizToken,
         answers: submissionAnswers,
       });
 
@@ -270,8 +157,8 @@ export default function Quiz() {
 
       const answeredBreakdown = (data.feedback || []).map((f) => {
         const originalQ = questions.find((q) => (q.id || q._id) === f.questionId) || {};
-        const userLetter = f.selectedAnswer;
-        const correctLetter = f.correctAnswer;
+        const userLetter = String(f.selectedAnswer || '').trim().toUpperCase().charAt(0);
+        const correctLetter = String(f.correctAnswer || '').trim().toUpperCase().charAt(0);
         const userIdx = letters.indexOf(userLetter);
         const correctIdx = letters.indexOf(correctLetter);
 
@@ -288,6 +175,8 @@ export default function Quiz() {
 
       setQuizResult({
         subject: data.subject || selectedSubject,
+        topic: data.topic || selectedTopic,
+        source: data.source || quizSource,
         score: data.score,
         totalQuestions: data.totalQuestions || questions.length,
         percentage: data.percentage,
@@ -296,33 +185,7 @@ export default function Quiz() {
       });
       setViewState('results');
     } catch (err) {
-      console.warn('Backend evaluation failed, using local evaluation:', err);
-      // Local fallback calculation
-      let correctCount = 0;
-      const answeredBreakdown = questions.map((q, idx) => {
-        const chosen = userAnswers[idx];
-        const isCorrect = chosen === q.correctAnswer;
-        if (isCorrect) correctCount++;
-        return {
-          questionId: q.id || q._id,
-          question: q.question,
-          options: q.options,
-          userAnswer: chosen,
-          correctAnswer: q.correctAnswer,
-          explanation: q.explanation,
-          isCorrect,
-        };
-      });
-
-      setQuizResult({
-        subject: selectedSubject,
-        score: correctCount,
-        totalQuestions: questions.length,
-        percentage: Math.round((correctCount / questions.length) * 100),
-        breakdown: answeredBreakdown,
-        date: new Date().toISOString(),
-      });
-      setViewState('results');
+      setQuizError(err.response?.data?.message || 'Failed to submit quiz to server. Please try again.');
     } finally {
       setSubmitting(false);
     }
@@ -330,52 +193,138 @@ export default function Quiz() {
 
   const handleResetToSelection = () => {
     setViewState('selection');
-    setSelectedSubject(null);
     setQuestions([]);
     setCurrentIndex(0);
     setUserAnswers({});
     setQuizResult(null);
+    setQuizError(null);
   };
 
-  // 1. SUBJECT SELECTION VIEW
+  // 1. SELECTION VIEW
   if (viewState === 'selection') {
     return (
       <div className="quiz-selection-page">
         <header className="quiz-header">
-          <h1 className="quiz-title">Subject Practice Quizzes</h1>
+          <h1 className="quiz-title">Dynamic Topic & Subject Quizzes</h1>
           <p className="quiz-subtitle">
-            Sharpen your knowledge with topic-focused assessments. Instant evaluations and comprehensive answer breakdowns.
+            Generate topic-specific MCQs from your active study plan, enter any custom syllabus topic, or take a full subject test.
           </p>
         </header>
 
-        {loading && (
+        {(loading || topicsLoading) && (
           <div className="quiz-loading-overlay">
             <div className="spinner"></div>
-            <p>Preparing quiz questions...</p>
+            <p>{loading ? 'Generating topic questions...' : 'Loading your syllabus topics...'}</p>
           </div>
         )}
 
-        <div className="subject-cards-grid">
-          {DEFAULT_SUBJECTS.map((subject) => (
-            <div
-              key={subject.id}
-              className="subject-quiz-card"
-              onClick={() => handleSelectSubject(subject.id)}
+        {(quizError || topicsError) && (
+          <div className="quiz-error-banner">
+            ⚠️ {quizError || topicsError}
+          </div>
+        )}
+
+        {/* Custom Topic Generator */}
+        <section className="custom-topic-quiz-card">
+          <div className="custom-quiz-head">
+            <h2>✨ Generate Quiz for Any Topic</h2>
+            <p>Uses AI generation when configured, with automatic fallback to our curated CS question bank.</p>
+          </div>
+          <form className="custom-quiz-form" onSubmit={handleCustomSubmit}>
+            <input
+              type="text"
+              className="form-input"
+              placeholder="Subject (e.g., DBMS, DSA, Java)"
+              value={customSubject}
+              onChange={(e) => setCustomSubject(e.target.value)}
+            />
+            <input
+              type="text"
+              className="form-input"
+              placeholder="Topic (e.g., Normalization, Dynamic Programming)"
+              value={customTopic}
+              onChange={(e) => setCustomTopic(e.target.value)}
+              required
+            />
+            <select
+              className="form-input"
+              value={customDifficulty}
+              onChange={(e) => setCustomDifficulty(e.target.value)}
             >
-              <div className="subject-card-icon" style={{ backgroundColor: `${subject.color}15` }}>
-                <span className="card-emoji">{subject.icon}</span>
-              </div>
-              <h2 className="subject-card-title">{subject.title}</h2>
-              <p className="subject-card-desc">{subject.description}</p>
-              <div className="subject-card-footer">
-                <span className="question-count-badge">5 Questions • 10 Mins</span>
-                <button className="btn btn-primary btn-sm start-quiz-btn">
-                  Start Quiz →
-                </button>
-              </div>
+              <option value={1}>Difficulty 1 (Easy)</option>
+              <option value={2}>Difficulty 2</option>
+              <option value={3}>Difficulty 3 (Medium)</option>
+              <option value={4}>Difficulty 4</option>
+              <option value={5}>Difficulty 5 (Hard)</option>
+            </select>
+            <button type="submit" className="btn btn-primary" disabled={loading}>
+              Generate MCQs →
+            </button>
+          </form>
+        </section>
+
+        {/* Topics from Student's Study Plans */}
+        <section className="quiz-section-block">
+          <h2 className="quiz-section-heading">🎯 Your Study Plan Topics</h2>
+          {planTopics.length === 0 ? (
+            <div className="quiz-empty-topics">
+              <p>No active study plan topics found yet. <Link to="/planner">Create a study plan</Link> to see your personalized topics here.</p>
             </div>
-          ))}
-        </div>
+          ) : (
+            <div className="plan-topics-grid">
+              {planTopics.map((pt, idx) => (
+                <div
+                  key={`${pt.subject}-${pt.topic}-${idx}`}
+                  className="plan-topic-quiz-card"
+                  onClick={() => handleStartTopicQuiz(pt)}
+                >
+                  <div className="pt-card-top">
+                    <span className="pt-subject-pill">{pt.subject}</span>
+                    <span className="pt-diff">{'★'.repeat(pt.difficulty || 3)}</span>
+                  </div>
+                  <h3 className="pt-topic-title">{pt.topic}</h3>
+                  <div className="pt-card-foot">
+                    <span className="pt-exam-label">{pt.examName}</span>
+                    <span className="pt-start-link">Practice 5 MCQs →</span>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </section>
+
+        {/* Core Subject Assessments */}
+        <section className="quiz-section-block">
+          <h2 className="quiz-section-heading">📚 Core Subject Assessments</h2>
+          <div className="subject-cards-grid">
+            {coreSubjects.map((item) => {
+              const meta = SUBJECT_META[item.subject] || {
+                icon: '📘',
+                color: '#4f46e5',
+                desc: `Practice questions for ${item.subject}.`,
+              };
+              return (
+                <div
+                  key={item.subject}
+                  className="subject-quiz-card"
+                  onClick={() => handleStartSubjectQuiz(item.subject)}
+                >
+                  <div className="subject-card-icon" style={{ backgroundColor: `${meta.color}15` }}>
+                    <span className="card-emoji">{meta.icon}</span>
+                  </div>
+                  <h2 className="subject-card-title">{item.subject}</h2>
+                  <p className="subject-card-desc">{meta.desc}</p>
+                  <div className="subject-card-footer">
+                    <span className="question-count-badge">{item.questionCount} Questions</span>
+                    <button className="btn btn-primary btn-sm start-quiz-btn">
+                      Start Quiz →
+                    </button>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </section>
       </div>
     );
   }
@@ -384,7 +333,6 @@ export default function Quiz() {
   if (viewState === 'active') {
     const currentQ = questions[currentIndex];
     const selectedOption = userAnswers[currentIndex];
-    const isAnswered = selectedOption !== undefined;
     const isLastQuestion = currentIndex === questions.length - 1;
     const answeredCount = Object.keys(userAnswers).length;
 
@@ -396,14 +344,16 @@ export default function Quiz() {
           </button>
           <div className="quiz-subject-header">
             <span className="quiz-subject-badge">{selectedSubject}</span>
-            <span className="quiz-progress-text">
-              Question <strong>{currentIndex + 1}</strong> of {questions.length}
+            <span className="quiz-topic-label">{selectedTopic}</span>
+            <span className="quiz-source-tag">
+              {quizSource === 'ai' ? '✨ AI Generated' : '📚 Question Bank'}
             </span>
           </div>
           <span className="answered-pill">{answeredCount} of {questions.length} Answered</span>
         </div>
 
-        {/* Progress track */}
+        {quizError && <div className="quiz-error-banner">⚠️ {quizError}</div>}
+
         <div className="quiz-progress-bar-container">
           <div
             className="quiz-progress-bar-fill"
@@ -411,9 +361,10 @@ export default function Quiz() {
           />
         </div>
 
-        {/* Question Card */}
         <div className="question-card">
-          <div className="question-number-pill">Question #{currentIndex + 1}</div>
+          <div className="question-number-pill">
+            Question #{currentIndex + 1} of {questions.length}
+          </div>
           <h2 className="question-prompt">{currentQ?.question}</h2>
 
           <div className="options-grid">
@@ -437,11 +388,10 @@ export default function Quiz() {
           </div>
         </div>
 
-        {/* Navigation Footer */}
         <div className="quiz-nav-footer">
           <button
             className="btn btn-outline"
-            onClick={handlePrevious}
+            onClick={() => currentIndex > 0 && setCurrentIndex(currentIndex - 1)}
             disabled={currentIndex === 0}
           >
             ← Previous
@@ -471,7 +421,10 @@ export default function Quiz() {
               {submitting ? 'Submitting...' : '✓ Submit Quiz'}
             </button>
           ) : (
-            <button className="btn btn-primary" onClick={handleNext}>
+            <button
+              className="btn btn-primary"
+              onClick={() => currentIndex < questions.length - 1 && setCurrentIndex(currentIndex + 1)}
+            >
               Next →
             </button>
           )}
@@ -493,7 +446,7 @@ export default function Quiz() {
             {isGreat ? 'Outstanding Performance!' : isPassing ? 'Well Done!' : 'Keep Practicing!'}
           </h1>
           <p className="results-subtitle">
-            You completed the <strong>{quizResult.subject}</strong> practice assessment.
+            Completed <strong>{quizResult.topic}</strong> ({quizResult.subject}) • Saved to your progress history.
           </p>
 
           <div className="score-badge-group">
@@ -511,12 +464,20 @@ export default function Quiz() {
           <div className="results-actions">
             <button
               className="btn btn-primary"
-              onClick={() => handleSelectSubject(quizResult.subject)}
+              onClick={() =>
+                quizToken
+                  ? handleStartTopicQuiz({
+                      subject: quizResult.subject,
+                      topic: quizResult.topic,
+                      studyPlanId: selectedPlanId,
+                    })
+                  : handleStartSubjectQuiz(quizResult.subject)
+              }
             >
               🔄 Retake Quiz
             </button>
             <button className="btn btn-outline" onClick={handleResetToSelection}>
-              📚 Other Subjects
+              📚 Other Topics
             </button>
             <Link to="/progress" className="btn btn-secondary">
               📈 View Progress
@@ -524,7 +485,6 @@ export default function Quiz() {
           </div>
         </div>
 
-        {/* Detailed Breakdown */}
         <div className="breakdown-section">
           <h2 className="breakdown-heading">Detailed Question Review</h2>
           <div className="breakdown-list">
@@ -553,11 +513,8 @@ export default function Quiz() {
                       const isCorrectChoice = correctOptIndex === oIdx;
 
                       let optClass = 'review-option';
-                      if (isCorrectChoice) {
-                        optClass += ' review-option-correct';
-                      } else if (isUserChoice && !isCorrectChoice) {
-                        optClass += ' review-option-wrong';
-                      }
+                      if (isCorrectChoice) optClass += ' review-option-correct';
+                      else if (isUserChoice && !isCorrectChoice) optClass += ' review-option-wrong';
 
                       return (
                         <div key={oIdx} className={optClass}>

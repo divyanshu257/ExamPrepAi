@@ -31,6 +31,26 @@ const QuizResultSchema = new mongoose.Schema({
     required: [true, 'Subject is required'],
     trim: true
   },
+  topic: {
+    type: String,
+    trim: true,
+    default: 'General'
+  },
+  studyPlanId: {
+    type: mongoose.Schema.Types.ObjectId,
+    ref: 'StudyPlan',
+    default: null
+  },
+  sessionId: {
+    type: mongoose.Schema.Types.ObjectId,
+    ref: 'Session',
+    default: null
+  },
+  source: {
+    type: String,
+    enum: ['ai', 'question-bank'],
+    default: 'question-bank'
+  },
   score: {
     type: Number,
     required: [true, 'Score is required'],

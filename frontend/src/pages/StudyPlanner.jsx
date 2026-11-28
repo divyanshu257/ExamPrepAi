@@ -1,6 +1,6 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { createStudyPlan } from '../services/api';
+import { createStudyPlan, getSyllabi } from '../services/api';
 import './StudyPlanner.css';
 
 export default function StudyPlanner() {
@@ -36,6 +36,33 @@ export default function StudyPlanner() {
 
   const [formError, setFormError] = useState('');
   const [submitting, setSubmitting] = useState(false);
+  const [syllabi, setSyllabi] = useState([]);
+
+  useEffect(() => {
+    getSyllabi()
+      .then((res) => setSyllabi(res.data?.syllabi || []))
+      .catch(() => {});
+  }, []);
+
+  const applySyllabusTemplate = (templateId) => {
+    const tpl = syllabi.find((s) => s.id === templateId);
+    if (!tpl) return;
+    setExamName(tpl.name.replace(/^[^\w]+/, '').trim());
+    setDailyStudyHours(tpl.defaultDailyHours || 4);
+    setSubjects(
+      (tpl.subjects || []).map((subj, sIdx) => ({
+        id: Date.now() + sIdx * 100,
+        name: subj.name,
+        topics: (subj.topics || []).map((t, tIdx) => ({
+          id: Date.now() + sIdx * 100 + tIdx + 1,
+          name: t.name,
+          difficulty: t.difficulty || 3,
+          previousScore: t.previousScore ?? 50,
+        })),
+      }))
+    );
+    setFormError('');
+  };
 
   // Subject management
   const addSubject = () => {
@@ -276,14 +303,31 @@ export default function StudyPlanner() {
             Configure your exam timeline, subjects, and topics. Our AI algorithm allocates study slots based on topic difficulty and your past scores.
           </p>
         </div>
-        <button
-          type="button"
-          className="btn btn-outline demo-preset-btn"
-          onClick={loadDemoPreset}
-          title="Fills the form with a sample engineering syllabus"
-        >
-          ✨ Fill Demo Syllabus
-        </button>
+        <div className="planner-header-actions" style={{ display: 'flex', gap: '0.75rem', flexWrap: 'wrap', alignItems: 'center' }}>
+          {syllabi.length > 0 && (
+            <select
+              className="btn btn-outline"
+              defaultValue=""
+              onChange={(e) => {
+                if (e.target.value) applySyllabusTemplate(e.target.value);
+              }}
+              aria-label="Load syllabus template"
+            >
+              <option value="" disabled>📚 Load Syllabus Template...</option>
+              {syllabi.map((s) => (
+                <option key={s.id} value={s.id}>{s.name}</option>
+              ))}
+            </select>
+          )}
+          <button
+            type="button"
+            className="btn btn-outline demo-preset-btn"
+            onClick={loadDemoPreset}
+            title="Fills the form with a sample engineering syllabus"
+          >
+            ✨ Fill Demo Syllabus
+          </button>
+        </div>
       </div>
 
       {formError && (

@@ -1,258 +1,313 @@
 import React, { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
-import { getStudyPlans, getQuizResults } from '../services/api';
+import { getAnalytics, getStudyPlans } from '../services/api';
 import './Progress.css';
+
+/* ─── Helpers ─────────────────────────────────────────── */
+const fmtHrs = (h) => (h == null ? '0.0' : Number(h).toFixed(1));
+const pctColor = (pct) => (pct >= 75 ? 'fill-good' : pct >= 50 ? 'fill-mid' : 'fill-low');
+const pctBadge = (pct) => (pct >= 75 ? 'badge-completed' : pct >= 50 ? 'badge-in-progress' : 'badge-missed');
+const pctLabel = (pct) => (pct >= 75 ? 'Proficient' : pct >= 50 ? 'Moderate' : 'Needs Review');
+const severityBadge = (sev) => {
+  if (!sev) return 'badge-in-progress';
+  const s = sev.toLowerCase();
+  if (s === 'high') return 'badge-missed';
+  if (s === 'medium') return 'badge-in-progress';
+  return 'badge-paused';
+};
 
 export default function Progress() {
   const [loading, setLoading] = useState(true);
+  const [analytics, setAnalytics] = useState(null);
   const [plans, setPlans] = useState([]);
-  const [quizResults, setQuizResults] = useState([]);
   const [error, setError] = useState(null);
 
-  const fetchProgressData = async () => {
+  const fetchData = async () => {
     try {
       setLoading(true);
       setError(null);
 
-      const [plansRes, quizRes] = await Promise.allSettled([
+      const [analyticsRes, plansRes] = await Promise.allSettled([
+        getAnalytics(),
         getStudyPlans(),
-        getQuizResults(),
       ]);
 
-      if (plansRes.status === 'fulfilled') {
-        const rawPlans = plansRes.value.data?.studyPlans || plansRes.value.data?.plans || plansRes.value.data || [];
-        setPlans(Array.isArray(rawPlans) ? rawPlans : rawPlans ? [rawPlans] : []);
+      if (analyticsRes.status === 'fulfilled') {
+        const data = analyticsRes.value?.data;
+        setAnalytics(data?.analytics || data || null);
+      } else {
+        console.warn('Analytics API failed:', analyticsRes.reason);
       }
 
-      if (quizRes.status === 'fulfilled') {
-        const rawResults = quizRes.value.data?.results || quizRes.value.data?.quizzes || quizRes.value.data || [];
-        setQuizResults(Array.isArray(rawResults) ? rawResults : []);
+      if (plansRes.status === 'fulfilled') {
+        const raw = plansRes.value?.data?.studyPlans || plansRes.value?.data?.plans || plansRes.value?.data || [];
+        setPlans(Array.isArray(raw) ? raw : raw ? [raw] : []);
       }
     } catch (err) {
-      console.error('Failed to load progress data:', err);
-      setError('Could not retrieve progress metrics.');
+      console.error('Progress fetch error:', err);
+      setError('Could not load analytics data. Please try again.');
     } finally {
       setLoading(false);
     }
   };
 
-  useEffect(() => {
-    fetchProgressData();
-  }, []);
+  useEffect(() => { fetchData(); }, []);
+
+  /* ─── Derived values from analytics or fallback ─── */
+  const a = analytics || {};
+  const totalSessions     = a.totalSessions       ?? 0;
+  const completedSessions = a.completedSessions    ?? 0;
+  const inProgressSessions= a.inProgressSessions   ?? 0;
+  const pausedSessions    = a.pausedSessions        ?? 0;
+  const missedSessions    = a.missedSessions        ?? 0;
+  const pendingSessions   = a.pendingSessions        ?? 0;
+  const syllabusCompletion= a.syllabusCompletionPercentage ?? 0;
+  const totalHoursLogged  = a.totalHoursLogged      ?? 0;
+  const weeklyHours       = a.weeklyStudyHours      ?? {};
+  const dailyHoursArr     = a.dailyStudyHours       ?? [];
+  const quizStats         = a.quizStats             ?? {};
+  const weakTopics        = a.weakTopics            ?? [];
+  const recentQuizzes     = quizStats.recentQuizzes ?? [];
+  const avgAccuracy       = quizStats.avgAccuracy   ?? 0;
+  const totalQuizzes      = quizStats.totalQuizzes  ?? 0;
+
+  const hasData = analytics != null || plans.length > 0;
+
+  /* ─── 7-day bar chart max ─── */
+  const barMax = Math.max(
+    1,
+    ...dailyHoursArr.map((d) => Math.max(d.plannedHours || 0, d.actualHours || 0))
+  );
 
   if (loading) {
     return (
       <div className="progress-loading">
-        <div className="spinner"></div>
+        <div className="spinner" />
         <p>Analyzing your preparation progress...</p>
       </div>
     );
   }
 
-  // Aggregate session counts across plans
-  let totalSessions = 0;
-  let completedSessions = 0;
-  let inProgressSessions = 0;
-  let missedSessions = 0;
-  let pendingSessions = 0;
-
-  plans.forEach((plan) => {
-    const sessions = plan.sessions || [];
-    totalSessions += sessions.length;
-    sessions.forEach((s) => {
-      const status = s.status || 'pending';
-      if (status === 'completed') completedSessions++;
-      else if (status === 'in-progress') inProgressSessions++;
-      else if (status === 'missed') missedSessions++;
-      else pendingSessions++;
-    });
-  });
-
-  const overallCompletionPct =
-    totalSessions > 0 ? Math.round((completedSessions / totalSessions) * 100) : 0;
-
-  // Calculate Quiz metrics
-  const totalQuizzes = quizResults.length;
-  const avgQuizScore =
-    totalQuizzes > 0
-      ? Math.round(
-          quizResults.reduce((acc, curr) => {
-            const scorePct =
-              curr.percentage !== undefined
-                ? curr.percentage
-                : curr.totalQuestions
-                ? (curr.score / curr.totalQuestions) * 100
-                : curr.score || 0;
-            return acc + scorePct;
-          }, 0) / totalQuizzes
-        )
-      : 0;
-
-  const hasAnyData = plans.length > 0 || quizResults.length > 0;
-
   return (
     <div className="progress-page">
+
+      {/* ── Header ── */}
       <header className="progress-header">
         <div>
-          <h1 className="progress-title">Learning & Performance Analytics</h1>
+          <h1 className="progress-title">Learning &amp; Performance Analytics</h1>
           <p className="progress-subtitle">
-            Track your study session milestones, completion velocity, and practice quiz scores in one place.
+            Real-time insights from your study sessions, quiz scores and syllabus progress.
           </p>
         </div>
         <div className="progress-header-actions">
-          <button className="btn btn-outline btn-sm" onClick={fetchProgressData}>
-            🔄 Refresh Data
-          </button>
+          <button className="btn btn-outline btn-sm" onClick={fetchData}>🔄 Refresh</button>
         </div>
       </header>
 
-      {error && (
-        <div className="progress-alert-box">
-          <span>⚠️ {error}</span>
-        </div>
-      )}
+      {error && <div className="progress-alert-box">⚠️ {error}</div>}
 
-      {!hasAnyData ? (
+      {!hasData ? (
         <div className="progress-empty-card">
           <div className="empty-icon">📊</div>
-          <h2>No Progress Data Recorded Yet</h2>
-          <p>
-            You haven't created any study plans or attempted quizzes yet. Start building your schedule or take a quick diagnostic quiz to view your metrics!
-          </p>
+          <h2>No Progress Data Yet</h2>
+          <p>Create a study plan or take a practice quiz to start seeing analytics here.</p>
           <div className="empty-actions">
-            <Link to="/planner" className="btn btn-primary">
-              📝 Create Study Plan
-            </Link>
-            <Link to="/quiz" className="btn btn-secondary">
-              📚 Take Practice Quiz
-            </Link>
+            <Link to="/planner" className="btn btn-primary">📝 Create Study Plan</Link>
+            <Link to="/quiz"    className="btn btn-secondary">📚 Take Practice Quiz</Link>
           </div>
         </div>
       ) : (
         <div className="analytics-layout">
-          {/* Section 1: Study Progress */}
+
+          {/* ══ SECTION 1 — Summary Stat Cards ══ */}
           <section className="analytics-section">
             <div className="section-title-row">
               <div className="section-title-left">
-                <span className="section-icon">🎯</span>
-                <h2>Study Plan Execution</h2>
+                <span className="section-icon">📈</span>
+                <h2>Study Overview</h2>
               </div>
-              <span className="plans-active-tag">
-                {plans.length} {plans.length === 1 ? 'Plan Active' : 'Plans Tracked'}
-              </span>
+            </div>
+            <div className="stat-cards-grid">
+
+              <div className="stat-card">
+                <div className="stat-card-icon">✅</div>
+                <div className="stat-card-body">
+                  <span className="stat-card-value">{completedSessions}</span>
+                  <span className="stat-card-label">Sessions Completed</span>
+                </div>
+              </div>
+
+              <div className="stat-card">
+                <div className="stat-card-icon">🎯</div>
+                <div className="stat-card-body">
+                  <span className="stat-card-value">{syllabusCompletion}%</span>
+                  <span className="stat-card-label">Syllabus Completion</span>
+                </div>
+              </div>
+
+              <div className="stat-card">
+                <div className="stat-card-icon">⏱️</div>
+                <div className="stat-card-body">
+                  <span className="stat-card-value">{fmtHrs(totalHoursLogged)}h</span>
+                  <span className="stat-card-label">Total Hours Logged</span>
+                </div>
+              </div>
+
+              <div className="stat-card">
+                <div className="stat-card-icon">🧠</div>
+                <div className="stat-card-body">
+                  <span className="stat-card-value">{Math.round(avgAccuracy)}%</span>
+                  <span className="stat-card-label">Quiz Accuracy</span>
+                </div>
+              </div>
+
+            </div>
+          </section>
+
+          {/* ══ SECTION 2 — Session Breakdown ══ */}
+          <section className="analytics-section">
+            <div className="section-title-row">
+              <div className="section-title-left">
+                <span className="section-icon">📋</span>
+                <h2>Session Breakdown</h2>
+              </div>
+              <span className="plans-active-tag">{totalSessions} total</span>
             </div>
 
-            {plans.length === 0 ? (
-              <div className="sub-empty-box">
-                <p>No study plans found.</p>
-                <Link to="/planner" className="btn btn-primary btn-sm">
-                  Create a Plan
-                </Link>
+            <div className="session-breakdown-grid">
+              <div className="breakdown-pill pill-completed">
+                <span className="pill-count">{completedSessions}</span>
+                <span className="pill-label">✅ Completed</span>
               </div>
-            ) : (
-              <div className="study-analytics-card">
-                {/* Visual Progress Bar */}
-                <div className="progress-metric-header">
-                  <div className="metric-text-group">
-                    <span className="metric-label">Overall Syllabus Completion</span>
-                    <span className="metric-ratio">
-                      {completedSessions} of {totalSessions} sessions completed
-                    </span>
-                  </div>
-                  <span className="metric-big-percentage">{overallCompletionPct}%</span>
-                </div>
+              <div className="breakdown-pill pill-progress">
+                <span className="pill-count">{inProgressSessions}</span>
+                <span className="pill-label">▶ In Progress</span>
+              </div>
+              <div className="breakdown-pill pill-paused">
+                <span className="pill-count">{pausedSessions}</span>
+                <span className="pill-label">⏸ Paused</span>
+              </div>
+              <div className="breakdown-pill pill-missed">
+                <span className="pill-count">{missedSessions}</span>
+                <span className="pill-label">❌ Missed</span>
+              </div>
+              <div className="breakdown-pill pill-pending">
+                <span className="pill-count">{pendingSessions}</span>
+                <span className="pill-label">⏳ Pending</span>
+              </div>
+            </div>
 
-                <div className="progress-track-large">
+            {/* Completion progress bar */}
+            {totalSessions > 0 && (
+              <div className="completion-bar-wrapper">
+                <div className="completion-bar-label">
+                  <span>Overall Completion</span>
+                  <strong>{syllabusCompletion}%</strong>
+                </div>
+                <div className="completion-bar-track">
                   <div
-                    className="progress-fill-large"
-                    style={{ width: `${overallCompletionPct}%` }}
+                    className="completion-bar-fill"
+                    style={{ width: `${syllabusCompletion}%` }}
                   />
-                </div>
-
-                {/* 4 Colored Session Count Cards */}
-                <div className="session-stats-grid">
-                  <div className="session-stat-card card-total">
-                    <span className="stat-card-label">Total Scheduled</span>
-                    <span className="stat-card-number">{totalSessions}</span>
-                    <span className="stat-card-desc">Across all subjects</span>
-                  </div>
-
-                  <div className="session-stat-card card-completed">
-                    <span className="stat-card-label">Completed</span>
-                    <span className="stat-card-number">{completedSessions}</span>
-                    <span className="stat-card-desc">Sessions mastered</span>
-                  </div>
-
-                  <div className="session-stat-card card-inprogress">
-                    <span className="stat-card-label">In-Progress</span>
-                    <span className="stat-card-number">{inProgressSessions}</span>
-                    <span className="stat-card-desc">Currently studying</span>
-                  </div>
-
-                  <div className="session-stat-card card-missed">
-                    <span className="stat-card-label">Rescheduled</span>
-                    <span className="stat-card-number">{missedSessions}</span>
-                    <span className="stat-card-desc">Auto-adjusted</span>
-                  </div>
-                </div>
-
-                {/* Active Plans List */}
-                <div className="plans-quick-list">
-                  <h3 className="sub-heading">Enrolled Plans</h3>
-                  <div className="plan-items-grid">
-                    {plans.map((p) => {
-                      const pSessions = p.sessions || [];
-                      const pDone = pSessions.filter((s) => s.status === 'completed').length;
-                      const pPct = pSessions.length > 0 ? Math.round((pDone / pSessions.length) * 100) : 0;
-
-                      return (
-                        <div key={p._id || p.id} className="plan-summary-item">
-                          <div className="plan-item-info">
-                            <h4 className="plan-item-name">{p.examName}</h4>
-                            <span className="plan-item-date">
-                              Target: {new Date(p.examDate).toLocaleDateString()}
-                            </span>
-                          </div>
-                          <div className="plan-item-meter">
-                            <span className="plan-item-pct">{pPct}%</span>
-                            <Link to={`/plan/${p._id || p.id}`} className="btn-view-link">
-                              View Schedule →
-                            </Link>
-                          </div>
-                        </div>
-                      );
-                    })}
-                  </div>
                 </div>
               </div>
             )}
           </section>
 
-          {/* Section 2: Quiz Performance */}
+          {/* ══ SECTION 3 — 7-Day Study Hours Chart ══ */}
+          {dailyHoursArr.length > 0 && (
+            <section className="analytics-section">
+              <div className="section-title-row">
+                <div className="section-title-left">
+                  <span className="section-icon">📅</span>
+                  <h2>7-Day Study Hours</h2>
+                </div>
+                <div className="chart-legend">
+                  <span className="legend-dot dot-planned" /> Planned
+                  <span className="legend-dot dot-actual"  /> Actual
+                </div>
+              </div>
+              <div className="bar-chart-wrapper">
+                {dailyHoursArr.map((day, i) => {
+                  const planned = day.plannedHours || 0;
+                  const actual  = day.actualHours  || 0;
+                  const dateLabel = day.date
+                    ? new Date(day.date).toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' })
+                    : `Day ${i + 1}`;
+                  return (
+                    <div key={i} className="bar-group">
+                      <div className="bar-pair">
+                        <div
+                          className="bar bar-planned"
+                          style={{ height: `${(planned / barMax) * 120}px` }}
+                          title={`Planned: ${fmtHrs(planned)}h`}
+                        />
+                        <div
+                          className="bar bar-actual"
+                          style={{ height: `${(actual / barMax) * 120}px` }}
+                          title={`Actual: ${fmtHrs(actual)}h`}
+                        />
+                      </div>
+                      <span className="bar-label">{dateLabel}</span>
+                    </div>
+                  );
+                })}
+              </div>
+              <div className="weekly-summary-row">
+                <span>📆 This week: <strong>{fmtHrs(weeklyHours.actualHours)}h</strong> actual / <strong>{fmtHrs(weeklyHours.plannedHours)}h</strong> planned</span>
+              </div>
+            </section>
+          )}
+
+          {/* ══ SECTION 4 — Weak Topics ══ */}
+          {weakTopics.length > 0 && (
+            <section className="analytics-section">
+              <div className="section-title-row">
+                <div className="section-title-left">
+                  <span className="section-icon">⚠️</span>
+                  <h2>Weak Topics — Needs Attention</h2>
+                </div>
+                <span className="plans-active-tag">{weakTopics.length} identified</span>
+              </div>
+              <div className="weak-topics-grid">
+                {weakTopics.map((wt, idx) => (
+                  <div key={idx} className="weak-topic-card">
+                    <div className="wt-header">
+                      <span className="wt-subject">{wt.subject}</span>
+                      <span className={`badge ${severityBadge(wt.severity)}`}>
+                        {wt.severity || 'Medium'}
+                      </span>
+                    </div>
+                    <div className="wt-topic">{wt.topic}</div>
+                    <div className="wt-reason">{wt.reason}</div>
+                    <Link to="/quiz" className="btn btn-sm btn-outline wt-action">
+                      📚 Practice Now
+                    </Link>
+                  </div>
+                ))}
+              </div>
+            </section>
+          )}
+
+          {/* ══ SECTION 5 — Quiz Performance ══ */}
           <section className="analytics-section">
             <div className="section-title-row">
               <div className="section-title-left">
-                <span className="section-icon">💡</span>
-                <h2>Quiz Performance & Readiness</h2>
+                <span className="section-icon">🧠</span>
+                <h2>Quiz Performance</h2>
               </div>
-              <Link to="/quiz" className="btn btn-primary btn-sm">
-                + New Quiz
-              </Link>
             </div>
 
-            {quizResults.length === 0 ? (
+            {totalQuizzes === 0 ? (
               <div className="sub-empty-box">
-                <p>No quiz attempts on record yet. Test your understanding to see performance analytics!</p>
-                <Link to="/quiz" className="btn btn-secondary btn-sm">
-                  Take a Practice Quiz 📚
-                </Link>
+                <p>No quiz attempts yet. Test your understanding to see performance analytics!</p>
+                <Link to="/quiz" className="btn btn-secondary btn-sm">Take a Practice Quiz 📚</Link>
               </div>
             ) : (
               <div className="quiz-analytics-card">
-                {/* Performance Highlights */}
                 <div className="quiz-highlight-banner">
                   <div className="highlight-item">
-                    <span className="highlight-val">{avgQuizScore}%</span>
+                    <span className="highlight-val">{Math.round(avgAccuracy)}%</span>
                     <span className="highlight-lbl">Average Score</span>
                   </div>
                   <div className="highlight-divider" />
@@ -263,83 +318,141 @@ export default function Progress() {
                   <div className="highlight-divider" />
                   <div className="highlight-item">
                     <span className="highlight-val">
-                      {avgQuizScore >= 70 ? '🟢 Exam Ready' : avgQuizScore >= 50 ? '🟡 Progressing' : '🔴 Needs Focus'}
+                      {avgAccuracy >= 70 ? '🟢 Exam Ready' : avgAccuracy >= 50 ? '🟡 Progressing' : '🔴 Needs Focus'}
                     </span>
                     <span className="highlight-lbl">Readiness Level</span>
                   </div>
                 </div>
 
-                {/* Quiz History Table */}
-                <div className="history-table-wrapper">
-                  <table className="quiz-history-table">
-                    <thead>
-                      <tr>
-                        <th>Subject</th>
-                        <th>Score</th>
-                        <th>Percentage</th>
-                        <th>Date Attempted</th>
-                        <th>Rating</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {quizResults.map((result, idx) => {
-                        const pct =
-                          result.percentage !== undefined
-                            ? result.percentage
-                            : result.totalQuestions
-                            ? Math.round((result.score / result.totalQuestions) * 100)
-                            : result.score;
-
-                        const isGood = pct >= 75;
-                        const isMid = pct >= 50 && pct < 75;
-
-                        return (
-                          <tr key={result._id || idx}>
-                            <td className="subject-cell">
-                              <span className="subject-cell-text">
-                                {result.subject || 'Computer Science'}
-                              </span>
-                            </td>
-                            <td className="score-cell">
-                              <strong>{result.score}</strong>
-                              {result.totalQuestions && ` / ${result.totalQuestions}`}
-                            </td>
-                            <td className="pct-cell">
-                              <div className="pct-bar-wrapper">
-                                <div
-                                  className={`pct-mini-fill ${isGood ? 'fill-good' : isMid ? 'fill-mid' : 'fill-low'}`}
-                                  style={{ width: `${pct}%` }}
-                                />
-                                <span className="pct-text">{pct}%</span>
-                              </div>
-                            </td>
-                            <td className="date-cell">
-                              {result.date || result.createdAt
-                                ? new Date(result.date || result.createdAt).toLocaleDateString(undefined, {
-                                    month: 'short',
-                                    day: 'numeric',
-                                    year: 'numeric',
-                                  })
-                                : 'Recent'}
-                            </td>
-                            <td>
-                              <span
-                                className={`badge ${
-                                  isGood ? 'badge-completed' : isMid ? 'badge-in-progress' : 'badge-missed'
-                                }`}
-                              >
-                                {isGood ? 'Proficient' : isMid ? 'Moderate' : 'Needs Review'}
-                              </span>
-                            </td>
-                          </tr>
-                        );
-                      })}
-                    </tbody>
-                  </table>
-                </div>
+                {recentQuizzes.length > 0 && (
+                  <div className="history-table-wrapper">
+                    <table className="quiz-history-table">
+                      <thead>
+                        <tr>
+                          <th>Subject / Topic</th>
+                          <th>Score</th>
+                          <th>Accuracy</th>
+                          <th>Date</th>
+                          <th>Rating</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {recentQuizzes.map((r, idx) => {
+                          const pct =
+                            r.percentage != null
+                              ? r.percentage
+                              : r.totalQuestions
+                              ? Math.round((r.score / r.totalQuestions) * 100)
+                              : r.score || 0;
+                          return (
+                            <tr key={r._id || idx}>
+                              <td className="subject-cell">
+                                <span className="subject-cell-text">
+                                  {r.topic ? `${r.subject || ''} · ${r.topic}` : (r.subject || 'Quiz')}
+                                </span>
+                                {r.source && (
+                                  <span className="quiz-source-tag">
+                                    {r.source === 'ai' ? '🤖 AI' : '📖 Bank'}
+                                  </span>
+                                )}
+                              </td>
+                              <td className="score-cell">
+                                <strong>{r.score}</strong>
+                                {r.totalQuestions && ` / ${r.totalQuestions}`}
+                              </td>
+                              <td className="pct-cell">
+                                <div className="pct-bar-wrapper">
+                                  <div
+                                    className={`pct-mini-fill ${pctColor(pct)}`}
+                                    style={{ width: `${pct}%` }}
+                                  />
+                                  <span className="pct-text">{pct}%</span>
+                                </div>
+                              </td>
+                              <td className="date-cell">
+                                {r.createdAt || r.date
+                                  ? new Date(r.createdAt || r.date).toLocaleDateString(undefined, {
+                                      month: 'short', day: 'numeric', year: 'numeric',
+                                    })
+                                  : 'Recent'}
+                              </td>
+                              <td>
+                                <span className={`badge ${pctBadge(pct)}`}>
+                                  {pctLabel(pct)}
+                                </span>
+                              </td>
+                            </tr>
+                          );
+                        })}
+                      </tbody>
+                    </table>
+                  </div>
+                )}
               </div>
             )}
           </section>
+
+          {/* ══ SECTION 6 — Enrolled Study Plans ══ */}
+          {plans.length > 0 && (
+            <section className="analytics-section">
+              <div className="section-title-row">
+                <div className="section-title-left">
+                  <span className="section-icon">🎯</span>
+                  <h2>Study Plan Execution</h2>
+                </div>
+                <span className="plans-active-tag">
+                  {plans.length} {plans.length === 1 ? 'plan' : 'plans'} enrolled
+                </span>
+              </div>
+              <div className="plans-list">
+                {plans.map((plan) => {
+                  const sessions = plan.sessions || [];
+                  const done = sessions.filter((s) => s.status === 'completed').length;
+                  const pct  = sessions.length > 0 ? Math.round((done / sessions.length) * 100) : 0;
+                  const examDate = plan.examDate
+                    ? new Date(plan.examDate).toLocaleDateString(undefined, { month: 'long', day: 'numeric', year: 'numeric' })
+                    : 'TBD';
+                  const daysLeft = plan.examDate
+                    ? Math.max(0, Math.ceil((new Date(plan.examDate) - Date.now()) / 86400000))
+                    : null;
+
+                  return (
+                    <div key={plan._id} className="plan-row-card">
+                      <div className="plan-row-top">
+                        <div>
+                          <div className="plan-row-name">{plan.planName || 'Unnamed Plan'}</div>
+                          <div className="plan-row-meta">
+                            Exam: {examDate}
+                            {daysLeft != null && (
+                              <span className={`badge ml-2 ${daysLeft <= 7 ? 'badge-missed' : 'badge-in-progress'}`}>
+                                {daysLeft}d left
+                              </span>
+                            )}
+                          </div>
+                        </div>
+                        <Link to={`/plan/${plan._id}`} className="btn btn-outline btn-sm">
+                          Open Plan →
+                        </Link>
+                      </div>
+                      <div className="plan-row-progress">
+                        <div className="plan-row-pct-label">
+                          <span>{done}/{sessions.length} sessions done</span>
+                          <strong>{pct}%</strong>
+                        </div>
+                        <div className="plan-row-track">
+                          <div
+                            className={`plan-row-fill ${pctColor(pct)}`}
+                            style={{ width: `${pct}%` }}
+                          />
+                        </div>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </section>
+          )}
+
         </div>
       )}
     </div>

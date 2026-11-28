@@ -10,21 +10,19 @@ An intelligent, AI-powered MERN stack study planner and exam preparation platfor
    - Configure exam date, subjects, topics, difficulty ratings (1–5), previous test scores (0–100%), and daily available hours.
    - Built-in heuristic scheduling algorithm that calculates priority weights: `weight = difficulty × (100 - previousScore) / 100`, prioritizing the student's weakest and most challenging topics first.
 
-2. **Automated Session Lifecycle & Smart Recovery**
-   - **Start Sessions**: Mark sessions as `in-progress` with live status tracking.
-   - **Complete Sessions**: Mark study blocks as `completed` with instantaneous syllabus progress updates.
-   - **Auto-Rescheduling Missed Topics**: Missing a session automatically reschedules the topic to future available calendar days without exceeding daily study hour limits.
+2. **Interactive Study Room & Session Lifecycle**
+   - **Start, Pause & Resume Sessions**: Real-time elapsed timer synced with MongoDB (`timeSpentSeconds`, `lastStartedAt`).
+   - **StudyRoomModal**: Built-in revision notes, practice questions, personal student notes, and confirmation-gated session completion.
+   - **Auto-Rescheduling Missed & Overdue Topics**: Automatically detects overdue sessions on load or via manual trigger and redistributes them across future available days without exceeding daily study hour limits.
 
-3. **Real-time Modern Dashboard**
+3. **Real-time Modern Dashboard & Analytics**
    - Countdown timer displaying exact days remaining until exam.
-   - Dynamic syllabus completion percentage and visual progress bar.
-   - Daily target study hours.
-   - Filtered list of today's study sessions with quick action buttons.
+   - SVG Donut chart for syllabus completion and 7-day planned vs. actual hours bar chart.
+   - Today's tasks, upcoming sessions, recent quiz performance, and weak-topic identification powered by real MongoDB data.
 
-4. **Curated Computer Science Practice Quizzes**
-   - 40+ college-level questions across **Java**, **DSA (Data Structures & Algorithms)**, **DBMS**, and **Operating Systems**.
-   - Server-side evaluation preventing client cheating.
-   - Post-quiz review with correct answers, option breakdowns, and explanations.
+4. **Dynamic AI & Question-Bank Quizzes**
+   - Generate topic-specific MCQs via Gemini API (`GEMINI_API_KEY`, optional) with automatic fallback to a curated CS question bank (**Java**, **DSA**, **DBMS**, **Operating Systems**, and plan topics).
+   - Server-side evaluation with `quizToken` and detailed conceptual explanations.
 
 5. **Learning & Performance Analytics**
    - Aggregated metrics across all study plans: total scheduled, completed, in-progress, and rescheduled sessions.
@@ -132,6 +130,7 @@ npm install
 # Contents of .env:
 # PORT=5000
 # MONGO_URI=mongodb://127.0.0.1:27017/examprepai
+# GEMINI_API_KEY=   # Optional: enables AI-generated topic quizzes (falls back to question bank if unset)
 ```
 
 4. Start the backend server:
@@ -167,15 +166,22 @@ npm run dev
 | Method | Endpoint | Description |
 |---|---|---|
 | `GET` | `/api/status` | Checks server health & MongoDB/Demo mode status |
-| `GET` | `/api/dashboard` | Returns exam countdown, syllabus %, and today's tasks |
-| `POST` | `/api/study-plans` | Generates a prioritized study plan with day-wise sessions |
+| `GET` | `/api/dashboard` | Returns exam countdown, syllabus %, charts data, and today's tasks |
+| `GET` | `/api/analytics` | Returns cross-plan session stats, 7-day hours, quiz accuracy & weak topics |
+| `GET` | `/api/syllabi` | Returns preset syllabus templates |
+| `POST` | `/api/study-plans` | Generates a prioritized study plan with day-wise sessions & study material |
 | `GET` | `/api/study-plans` | Lists all created study plans with sessions |
-| `GET` | `/api/study-plans/:id` | Returns a specific study plan and its schedule |
-| `PATCH` | `/api/sessions/:id/start` | Updates session status to `in-progress` |
-| `PATCH` | `/api/sessions/:id/complete`| Updates session status to `completed` |
+| `GET` | `/api/study-plans/:id` | Returns a specific study plan and auto-reschedules overdue sessions |
+| `POST` | `/api/study-plans/:id/reschedule` | Manually triggers overdue session rescheduling |
+| `PATCH` | `/api/sessions/:id/start` | Starts session and sets `lastStartedAt` |
+| `PATCH` | `/api/sessions/:id/pause` | Pauses session and accumulates `timeSpentSeconds` |
+| `PATCH` | `/api/sessions/:id/resume` | Resumes paused session |
+| `PATCH` | `/api/sessions/:id/complete`| Completes session after user confirmation and logs `timeSpentSeconds` |
 | `PATCH` | `/api/sessions/:id/miss` | Marks session as `missed` and auto-reschedules topic |
+| `GET` | `/api/quizzes/topics` | Lists dynamic plan topics and core subjects |
+| `POST` | `/api/quizzes/generate` | Generates topic-specific quiz (Gemini AI or question-bank fallback) |
 | `GET` | `/api/quizzes/questions?subject=...` | Fetches randomized questions for a given subject |
-| `POST` | `/api/quizzes/submit` | Evaluates submitted answers and returns explanations |
+| `POST` | `/api/quizzes/submit` | Evaluates submitted answers (supports `quizToken`) and returns explanations |
 | `GET` | `/api/quizzes/results` | Returns history of quiz attempts |
 
 ---

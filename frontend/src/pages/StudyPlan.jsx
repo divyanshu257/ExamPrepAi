@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { useParams, Link } from 'react-router-dom';
-import { getStudyPlan, startSession, completeSession, missSession } from '../services/api';
+import { getStudyPlan, startSession, resumeSession, completeSession, missSession, rescheduleOverdueSessions } from '../services/api';
+import StudyRoomModal from '../components/StudyRoomModal';
 import './StudyPlan.css';
 
 export default function StudyPlan() {
@@ -11,6 +12,7 @@ export default function StudyPlan() {
   const [error, setError] = useState(null);
   const [actionLoading, setActionLoading] = useState(null); // ID of session being updated
   const [notification, setNotification] = useState(null);
+  const [studyRoomSessionId, setStudyRoomSessionId] = useState(null);
 
   const fetchPlanData = async () => {
     try {
@@ -21,6 +23,12 @@ export default function StudyPlan() {
       setPlan(data);
       const rawSessions = res.data?.sessions || data?.sessions || [];
       setSessions(rawSessions);
+      if (res.data?.autoRescheduledCount > 0) {
+        showNotification(
+          `Detected & automatically rescheduled ${res.data.autoRescheduledCount} missed/overdue session(s) to upcoming available days.`,
+          'warning'
+        );
+      }
     } catch (err) {
       console.error('Error fetching plan:', err);
       setError(err.response?.data?.message || 'Failed to retrieve study plan details.');
@@ -40,7 +48,7 @@ export default function StudyPlan() {
       setActionLoading(sessionId);
       await startSession(sessionId);
       await fetchPlanData();
-      showNotification('Session marked as in-progress. Happy studying! 🚀', 'success');
+      setStudyRoomSessionId(sessionId);
     } catch (err) {
       showNotification(err.response?.data?.message || 'Failed to start session', 'error');
     } finally {
@@ -48,10 +56,28 @@ export default function StudyPlan() {
     }
   };
 
-  const handleComplete = async (sessionId) => {
+  const handleResume = async (sessionId) => {
     try {
       setActionLoading(sessionId);
-      await completeSession(sessionId);
+      await resumeSession(sessionId);
+      await fetchPlanData();
+      setStudyRoomSessionId(sessionId);
+    } catch (err) {
+      showNotification(err.response?.data?.message || 'Failed to resume session', 'error');
+    } finally {
+      setActionLoading(null);
+    }
+  };
+
+  const handleComplete = async (session) => {
+    const confirmed = window.confirm(
+      `Confirm marking "${session.topic}" as completed?`
+    );
+    if (!confirmed) return;
+
+    try {
+      setActionLoading(session._id);
+      await completeSession(session._id);
       await fetchPlanData();
       showNotification('Great job! Session marked as completed. 🎉', 'success');
     } catch (err) {
@@ -172,6 +198,21 @@ export default function StudyPlan() {
             </p>
           </div>
           <div className="plan-header-actions">
+            <button
+              type="button"
+              className="btn btn-outline btn-sm"
+              onClick={async () => {
+                try {
+                  const res = await rescheduleOverdueSessions(id);
+                  await fetchPlanData();
+                  showNotification(res.data?.message || 'Checked overdue sessions.', 'info');
+                } catch (err) {
+                  showNotification(err.response?.data?.message || 'Reschedule check failed', 'error');
+                }
+              }}
+            >
+              🔄 Reschedule Overdue
+            </button>
             <Link to="/" className="btn btn-outline btn-sm">
               ← Dashboard
             </Link>
@@ -274,6 +315,15 @@ export default function StudyPlan() {
                           </div>
 
                           <div className="session-card-actions">
+                            <button
+                              type="button"
+                              className="btn btn-outline btn-sm btn-study-room"
+                              onClick={() => setStudyRoomSessionId(session._id)}
+                              title="Open Study Room with Notes, Timer & Topic Practice Quiz"
+                            >
+                              📖 Study Room & Quiz
+                            </button>
+
                             {status === 'pending' && (
                               <>
                                 <button
@@ -294,11 +344,20 @@ export default function StudyPlan() {
                               </>
                             )}
 
-                            {status === 'in-progress' && (
+                            {(status === 'in-progress' || status === 'paused') && (
                               <>
+                                {status === 'paused' && (
+                                  <button
+                                    className="btn btn-primary btn-sm"
+                                    onClick={() => handleResume(session._id)}
+                                    disabled={isUpdating}
+                                  >
+                                    {isUpdating ? '...' : '▶ Resume'}
+                                  </button>
+                                )}
                                 <button
                                   className="btn btn-secondary btn-sm"
-                                  onClick={() => handleComplete(session._id)}
+                                  onClick={() => handleComplete(session)}
                                   disabled={isUpdating}
                                 >
                                   {isUpdating ? '...' : '✓ Complete'}
@@ -336,6 +395,14 @@ export default function StudyPlan() {
           </div>
         )}
       </section>
+
+      {studyRoomSessionId && (
+        <StudyRoomModal
+          sessionId={studyRoomSessionId}
+          onClose={() => setStudyRoomSessionId(null)}
+          onSessionUpdated={fetchPlanData}
+        />
+      )}
     </div>
   );
 }

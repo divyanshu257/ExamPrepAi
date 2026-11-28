@@ -1,7 +1,11 @@
 const mongoose = require('mongoose');
 const StudyPlan = require('../models/StudyPlan');
 const Session = require('../models/Session');
+const QuizResult = require('../models/QuizResult');
 const { getIsDemoMode } = require('../config/db');
+const { getStudyMaterialForTopic } = require('../data/studyMaterials');
+const { getQuestionsForTopic } = require('../data/topicQuestions');
+const syllabusTemplates = require('../data/syllabusTemplates');
 
 // In-memory demo store to retain state during demo mode execution
 let demoStudyPlans = [];
@@ -301,7 +305,10 @@ const createStudyPlan = async (req, res) => {
           difficulty: item.difficulty,
           durationMinutes: item.assignedMinutes,
           status: 'pending',
-          rescheduledFrom: null
+          rescheduledFrom: null,
+          studyMaterial: getStudyMaterialForTopic(item.topic, item.subject),
+          practiceQuestions: getQuestionsForTopic(item.topic, item.subject),
+          studentNotes: ''
         });
         dayRemainingMinutes -= item.assignedMinutes;
       } else {
@@ -317,7 +324,10 @@ const createStudyPlan = async (req, res) => {
             difficulty: item.difficulty,
             durationMinutes: part1Duration,
             status: 'pending',
-            rescheduledFrom: null
+            rescheduledFrom: null,
+            studyMaterial: getStudyMaterialForTopic(item.topic, item.subject),
+            practiceQuestions: getQuestionsForTopic(item.topic, item.subject),
+            studentNotes: ''
           });
 
           currentDayOffset = Math.min(daysUntilExam - 1, currentDayOffset + 1);
@@ -331,7 +341,10 @@ const createStudyPlan = async (req, res) => {
             difficulty: item.difficulty,
             durationMinutes: part2Duration,
             status: 'pending',
-            rescheduledFrom: null
+            rescheduledFrom: null,
+            studyMaterial: getStudyMaterialForTopic(item.topic, item.subject),
+            practiceQuestions: getQuestionsForTopic(item.topic, item.subject),
+            studentNotes: ''
           });
           dayRemainingMinutes = dailyMinutes - part2Duration;
         } else {
@@ -347,7 +360,10 @@ const createStudyPlan = async (req, res) => {
             difficulty: item.difficulty,
             durationMinutes: item.assignedMinutes,
             status: 'pending',
-            rescheduledFrom: null
+            rescheduledFrom: null,
+            studyMaterial: getStudyMaterialForTopic(item.topic, item.subject),
+            practiceQuestions: getQuestionsForTopic(item.topic, item.subject),
+            studentNotes: ''
           });
           dayRemainingMinutes = dailyMinutes - item.assignedMinutes;
         }
@@ -482,10 +498,15 @@ const getStudyPlanById = async (req, res) => {
         });
       }
 
-      const sessions = demoSessions.filter((s) => String(s.studyPlanId) === String(plan._id));
+      const { autoRescheduleOverdueSessions } = require('./sessionController');
+      const reschedResult = await autoRescheduleOverdueSessions(plan._id);
+      const sessions = demoSessions
+        .filter((s) => String(s.studyPlanId) === String(plan._id))
+        .sort((a, b) => new Date(a.date) - new Date(b.date));
       return res.status(200).json({
         success: true,
         demoMode: true,
+        autoRescheduledCount: reschedResult.rescheduledCount || 0,
         studyPlan: plan,
         sessions
       });
@@ -506,11 +527,15 @@ const getStudyPlanById = async (req, res) => {
       });
     }
 
+    const { autoRescheduleOverdueSessions } = require('./sessionController');
+    const reschedResult = await autoRescheduleOverdueSessions(plan._id);
+
     const sessions = await Session.find({ studyPlanId: id }).sort({ date: 1 });
 
     return res.status(200).json({
       success: true,
       demoMode: false,
+      autoRescheduledCount: reschedResult.rescheduledCount || 0,
       studyPlan: plan,
       sessions
     });
@@ -525,32 +550,182 @@ const getStudyPlanById = async (req, res) => {
 };
 
 /**
+ * Helper: Compute real analytics (daily/weekly study hours, weak topics, quiz accuracy)
+ * uniformly from MongoDB documents or Demo arrays.
+ */
+const computeAnalytics = (plans, sessions, quizResults) => {
+  const now = new Date();
+  const todayStart = new Date(now);
+  todayStart.setHours(0, 0, 0, 0);
+
+  // Build 7-day rolling window (last 6 days + today)
+  const dailyMap = new Map();
+  const dailyStudyHours = [];
+  for (let offset = -6; offset <= 0; offset++) {
+    const d = new Date(todayStart);
+    d.setDate(todayStart.getDate() + offset);
+    const key = d.toISOString().slice(0, 10);
+    const entry = {
+      date: key,
+      dayLabel: d.toLocaleDateString(undefined, { weekday: 'short' }),
+      plannedHours: 0,
+      actualHours: 0,
+      completedCount: 0
+    };
+    dailyMap.set(key, entry);
+    dailyStudyHours.push(entry);
+  }
+
+  let totalSessions = 0;
+  let completedSessions = 0;
+  let inProgressSessions = 0;
+  let pausedSessions = 0;
+  let missedSessions = 0;
+  let pendingSessions = 0;
+  let totalTimeSpentSeconds = 0;
+  let weeklyActualSeconds = 0;
+  let weeklyPlannedMinutes = 0;
+
+  const topicMissCount = new Map();
+
+  sessions.forEach((s) => {
+    totalSessions++;
+    const st = s.status || 'pending';
+    if (st === 'completed') completedSessions++;
+    else if (st === 'in-progress') inProgressSessions++;
+    else if (st === 'paused') pausedSessions++;
+    else if (st === 'missed') {
+      missedSessions++;
+      const mKey = `${s.subject}::${s.topic}`;
+      topicMissCount.set(mKey, (topicMissCount.get(mKey) || 0) + 1);
+    } else pendingSessions++;
+
+    const spent = s.timeSpentSeconds || 0;
+    totalTimeSpentSeconds += spent;
+
+    const dateRef = s.completedAt || s.date;
+    if (dateRef) {
+      const key = new Date(dateRef).toISOString().slice(0, 10);
+      if (dailyMap.has(key)) {
+        const bucket = dailyMap.get(key);
+        if (st !== 'missed') {
+          bucket.plannedHours = Number((bucket.plannedHours + (s.durationMinutes || 0) / 60).toFixed(2));
+          weeklyPlannedMinutes += s.durationMinutes || 0;
+        }
+        const effectiveSeconds = spent > 0 ? spent : st === 'completed' ? (s.durationMinutes || 0) * 60 : 0;
+        bucket.actualHours = Number((bucket.actualHours + effectiveSeconds / 3600).toFixed(2));
+        weeklyActualSeconds += effectiveSeconds;
+        if (st === 'completed') bucket.completedCount++;
+      }
+    }
+  });
+
+  const syllabusCompletionPercentage =
+    totalSessions > 0 ? Math.round((completedSessions / totalSessions) * 100) : 0;
+
+  // Quiz accuracy & weak topics
+  const totalQuizzes = quizResults.length;
+  const quizPcts = quizResults.map((q) =>
+    q.totalQuestions > 0 ? Math.round((q.score / q.totalQuestions) * 100) : 0
+  );
+  const avgQuizAccuracy =
+    totalQuizzes > 0 ? Math.round(quizPcts.reduce((a, b) => a + b, 0) / totalQuizzes) : 0;
+
+  const weakTopicMap = new Map();
+
+  // From low quiz scores (< 70%)
+  quizResults.forEach((q) => {
+    const pct = q.totalQuestions > 0 ? Math.round((q.score / q.totalQuestions) * 100) : 0;
+    if (pct < 70) {
+      const label = q.topic && q.topic !== 'General' ? q.topic : q.subject;
+      const key = `${q.subject}::${label}`;
+      weakTopicMap.set(key, {
+        subject: q.subject,
+        topic: label,
+        reason: `Quiz accuracy ${pct}%`,
+        quizScorePct: pct,
+        severity: pct < 50 ? 'high' : 'medium'
+      });
+    }
+  });
+
+  // From missed sessions or high-difficulty pending topics
+  sessions.forEach((s) => {
+    if (s.status === 'missed' || ((s.difficulty || 3) >= 4 && s.status !== 'completed')) {
+      const key = `${s.subject}::${s.topic}`;
+      if (!weakTopicMap.has(key)) {
+        const misses = topicMissCount.get(key) || 0;
+        weakTopicMap.set(key, {
+          subject: s.subject,
+          topic: s.topic,
+          reason: misses > 0 ? `Missed ${misses} session(s)` : `High difficulty (${s.difficulty}/5)`,
+          quizScorePct: null,
+          severity: misses > 0 || s.difficulty === 5 ? 'high' : 'medium'
+        });
+      }
+    }
+  });
+
+  return {
+    totalPlans: plans.length,
+    totalSessions,
+    completedSessions,
+    inProgressSessions,
+    pausedSessions,
+    missedSessions,
+    pendingSessions,
+    syllabusCompletionPercentage,
+    totalHoursLogged: Number((totalTimeSpentSeconds / 3600).toFixed(2)),
+    weeklyStudyHours: {
+      actualHours: Number((weeklyActualSeconds / 3600).toFixed(2)),
+      plannedHours: Number((weeklyPlannedMinutes / 60).toFixed(2))
+    },
+    dailyStudyHours,
+    quizStats: {
+      totalQuizzes,
+      avgAccuracy: avgQuizAccuracy,
+      recentQuizzes: quizResults.slice(0, 5)
+    },
+    weakTopics: Array.from(weakTopicMap.values()).slice(0, 8)
+  };
+};
+
+/**
  * Controller: getDashboardData
- * Returns exam date, total/completed sessions count, today's sessions, syllabus completion %.
- * In demo mode, returns sample dashboard data.
+ * Returns exam date, real session/time stats, today's & upcoming sessions, recent quizzes & daily chart.
  */
 const getDashboardData = async (req, res) => {
   try {
+    const { autoRescheduleOverdueSessions } = require('./sessionController');
+    const { getDemoQuizResults } = require('./quizController');
+
     if (isDemo()) {
       const plan = demoStudyPlans[0] || {
+        _id: 'demo_plan_001',
         examName: 'Core Computer Science Final Exam',
-        examDate: new Date(Date.now() + 25 * 24 * 60 * 60 * 1000)
+        examDate: new Date(Date.now() + 25 * 24 * 60 * 60 * 1000),
+        dailyHours: 4
       };
 
-      const planSessions = demoSessions.filter(
-        (s) => !plan._id || String(s.studyPlanId) === String(plan._id)
-      );
+      await autoRescheduleOverdueSessions(plan._id);
 
-      const totalSessions = planSessions.length || 10;
-      const completedSessions = planSessions.filter((s) => s.status === 'completed').length || 4;
+      const planSessions = demoSessions
+        .filter((s) => !plan._id || String(s.studyPlanId) === String(plan._id))
+        .sort((a, b) => new Date(a.date) - new Date(b.date));
 
       const todayStr = new Date().toISOString().slice(0, 10);
-      const todaySessions = planSessions.filter((s) => {
-        const sDate = new Date(s.date).toISOString().slice(0, 10);
-        return sDate === todayStr;
-      });
+      const todaySessions = planSessions.filter(
+        (s) => new Date(s.date).toISOString().slice(0, 10) === todayStr
+      );
+      const upcomingSessions = planSessions
+        .filter(
+          (s) =>
+            new Date(s.date).toISOString().slice(0, 10) > todayStr &&
+            ['pending', 'paused', 'in-progress'].includes(s.status)
+        )
+        .slice(0, 5);
 
-      const syllabusCompletionPercentage = Math.round((completedSessions / totalSessions) * 100);
+      const analytics = computeAnalytics(demoStudyPlans, planSessions, getDemoQuizResults());
 
       return res.status(200).json({
         success: true,
@@ -559,10 +734,16 @@ const getDashboardData = async (req, res) => {
         examName: plan.examName,
         examDate: plan.examDate,
         dailyHours: plan.dailyHours || 4,
-        totalSessions,
-        completedSessions,
+        totalSessions: analytics.totalSessions,
+        completedSessions: analytics.completedSessions,
+        syllabusCompletionPercentage: analytics.syllabusCompletionPercentage,
         todaySessions,
-        syllabusCompletionPercentage
+        upcomingSessions,
+        recentQuizzes: analytics.quizStats.recentQuizzes,
+        avgQuizAccuracy: analytics.quizStats.avgAccuracy,
+        weeklyStudyHours: analytics.weeklyStudyHours,
+        dailyStudyHours: analytics.dailyStudyHours,
+        weakTopics: analytics.weakTopics
       });
     }
 
@@ -570,6 +751,7 @@ const getDashboardData = async (req, res) => {
     const latestPlan = await StudyPlan.findOne().sort({ createdAt: -1 });
 
     if (!latestPlan) {
+      const recentQuizzes = await QuizResult.find().sort({ createdAt: -1 }).limit(5).lean();
       return res.status(200).json({
         success: true,
         demoMode: false,
@@ -581,18 +763,23 @@ const getDashboardData = async (req, res) => {
         totalSessions: 0,
         completedSessions: 0,
         todaySessions: [],
+        upcomingSessions: [],
+        recentQuizzes,
+        avgQuizAccuracy: 0,
+        weeklyStudyHours: { actualHours: 0, plannedHours: 0 },
+        dailyStudyHours: [],
+        weakTopics: [],
         syllabusCompletionPercentage: 0
       });
     }
 
-    const allSessions = await Session.find({ studyPlanId: latestPlan._id });
-    const totalSessions = allSessions.length;
-    const completedSessions = allSessions.filter((s) => s.status === 'completed').length;
+    await autoRescheduleOverdueSessions(latestPlan._id);
 
-    // Filter today's sessions
+    const allSessions = await Session.find({ studyPlanId: latestPlan._id }).sort({ date: 1 }).lean();
+    const recentQuizzes = await QuizResult.find().sort({ createdAt: -1 }).limit(10).lean();
+
     const startOfToday = new Date();
     startOfToday.setHours(0, 0, 0, 0);
-
     const endOfToday = new Date();
     endOfToday.setHours(23, 59, 59, 999);
 
@@ -601,8 +788,15 @@ const getDashboardData = async (req, res) => {
       return d >= startOfToday && d <= endOfToday;
     });
 
-    const syllabusCompletionPercentage =
-      totalSessions > 0 ? Math.round((completedSessions / totalSessions) * 100) : 0;
+    const upcomingSessions = allSessions
+      .filter(
+        (s) =>
+          new Date(s.date) > endOfToday &&
+          ['pending', 'paused', 'in-progress'].includes(s.status)
+      )
+      .slice(0, 5);
+
+    const analytics = computeAnalytics([latestPlan], allSessions, recentQuizzes);
 
     return res.status(200).json({
       success: true,
@@ -611,10 +805,16 @@ const getDashboardData = async (req, res) => {
       examName: latestPlan.examName,
       examDate: latestPlan.examDate,
       dailyHours: latestPlan.dailyHours,
-      totalSessions,
-      completedSessions,
+      totalSessions: analytics.totalSessions,
+      completedSessions: analytics.completedSessions,
+      syllabusCompletionPercentage: analytics.syllabusCompletionPercentage,
       todaySessions,
-      syllabusCompletionPercentage
+      upcomingSessions,
+      recentQuizzes: analytics.quizStats.recentQuizzes,
+      avgQuizAccuracy: analytics.quizStats.avgAccuracy,
+      weeklyStudyHours: analytics.weeklyStudyHours,
+      dailyStudyHours: analytics.dailyStudyHours,
+      weakTopics: analytics.weakTopics
     });
   } catch (error) {
     console.error('Error in getDashboardData:', error);
@@ -626,11 +826,55 @@ const getDashboardData = async (req, res) => {
   }
 };
 
+/**
+ * Controller: getAnalyticsData
+ * Returns full cross-plan progress analytics from MongoDB.
+ */
+const getAnalyticsData = async (req, res) => {
+  try {
+    const { getDemoQuizResults } = require('./quizController');
+
+    if (isDemo()) {
+      const analytics = computeAnalytics(demoStudyPlans, demoSessions, getDemoQuizResults());
+      return res.status(200).json({ success: true, demoMode: true, ...analytics });
+    }
+
+    const [plans, sessions, quizResults] = await Promise.all([
+      StudyPlan.find().sort({ createdAt: -1 }).lean(),
+      Session.find().sort({ date: 1 }).lean(),
+      QuizResult.find().sort({ createdAt: -1 }).lean()
+    ]);
+
+    const analytics = computeAnalytics(plans, sessions, quizResults);
+    return res.status(200).json({ success: true, demoMode: false, ...analytics });
+  } catch (error) {
+    console.error('Error in getAnalyticsData:', error);
+    return res.status(500).json({
+      success: false,
+      message: 'Failed to retrieve analytics data',
+      error: error.message
+    });
+  }
+};
+
+/**
+ * Controller: getSyllabi
+ * Returns curated college course syllabi templates.
+ */
+const getSyllabi = (req, res) => {
+  return res.status(200).json({
+    success: true,
+    syllabi: syllabusTemplates
+  });
+};
+
 module.exports = {
   createStudyPlan,
   getStudyPlans,
   getStudyPlanById,
   getDashboardData,
+  getAnalyticsData,
+  getSyllabi,
   // Helper for session controller in demo mode
   getDemoSessions: () => demoSessions,
   setDemoSessions: (sessions) => {

@@ -4,19 +4,18 @@ const {
   createStudyPlan,
   getStudyPlans,
   getStudyPlanById,
-  getDashboardData
+  getDashboardData,
+  getAnalyticsData,
+  getSyllabi
 } = require('../controllers/studyPlanController');
+const { reschedulePlanOverdue } = require('../controllers/sessionController');
 
-/**
- * Route definitions for Study Plans and Dashboard:
- * - GET  /api/study-plans
- * - POST /api/study-plans
- * - GET  /api/study-plans/:id
- * - GET  /api/dashboard
- */
-
-// Route for fetching dashboard metrics (placed before :id route to prevent collision)
+// Routes for templates, dashboard & analytics (before :id route)
+router.get('/syllabi', getSyllabi);
 router.get('/dashboard', getDashboardData);
+router.get('/analytics', getAnalyticsData);
+router.post('/:id/reschedule', reschedulePlanOverdue);
+router.post('/study-plans/:id/reschedule', reschedulePlanOverdue);
 
 // Collection routes
 router.get('/', getStudyPlans);

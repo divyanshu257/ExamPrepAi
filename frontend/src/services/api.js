@@ -11,20 +11,32 @@ const api = axios.create({
 // System Status
 export const getStatus = () => api.get('/status');
 
-// Dashboard Overview
+// Dashboard & Analytics
 export const getDashboard = () => api.get('/dashboard');
+export const getAnalytics = () => api.get('/analytics');
 
 // Study Plan Endpoints
 export const createStudyPlan = (data) => api.post('/study-plans', data);
 export const getStudyPlans = () => api.get('/study-plans');
 export const getStudyPlan = (id) => api.get(`/study-plans/${id}`);
+export const rescheduleOverdueSessions = (planId) => api.post(`/study-plans/${planId}/reschedule`);
 
-// Session Lifecycle Endpoints
+// Session Lifecycle & Study Room Endpoints
 export const startSession = (id) => api.patch(`/sessions/${id}/start`);
-export const completeSession = (id) => api.patch(`/sessions/${id}/complete`);
+export const pauseSession = (id) => api.patch(`/sessions/${id}/pause`);
+export const resumeSession = (id) => api.patch(`/sessions/${id}/resume`);
+export const completeSession = (id, data = {}) => api.patch(`/sessions/${id}/complete`, data);
 export const missSession = (id) => api.patch(`/sessions/${id}/miss`);
+export const getSession = (id) => api.get(`/sessions/${id}`);
+export const saveSessionNotes = (id, notes) => api.patch(`/sessions/${id}/notes`, { notes });
+export const submitTopicPractice = (id, answers) => api.post(`/sessions/${id}/practice`, { answers });
+
+// Syllabus Templates
+export const getSyllabi = () => api.get('/syllabi');
 
 // Quiz Endpoints
+export const getQuizTopics = () => api.get('/quizzes/topics');
+export const generateTopicQuiz = (data) => api.post('/quizzes/generate', data);
 export const getQuizQuestions = (subject) =>
   api.get('/quizzes/questions', { params: { subject } });
 export const submitQuiz = (data) => api.post('/quizzes/submit', data);

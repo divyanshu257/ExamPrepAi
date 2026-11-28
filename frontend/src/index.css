@@ -167,6 +167,11 @@ a:hover {
   color: #1e40af;
 }
 
+.badge-paused {
+  background-color: #fef3c7;
+  color: #92400e;
+}
+
 .badge-completed {
   background-color: var(--secondary-light);
   color: #065f46;

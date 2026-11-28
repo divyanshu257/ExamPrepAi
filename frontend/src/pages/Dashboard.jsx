@@ -1,13 +1,15 @@
 import React, { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
-import { getDashboard, startSession, completeSession } from '../services/api';
+import { getDashboard, startSession, resumeSession } from '../services/api';
+import StudyRoomModal from '../components/StudyRoomModal';
 import './Dashboard.css';
 
 export default function Dashboard() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
   const [dashboardData, setDashboardData] = useState(null);
-  const [actionLoading, setActionLoading] = useState(null); // sessionId currently updating
+  const [actionLoading, setActionLoading] = useState(null);
+  const [studyRoomSessionId, setStudyRoomSessionId] = useState(null);
 
   const fetchDashboard = async () => {
     try {
@@ -27,25 +29,18 @@ export default function Dashboard() {
     fetchDashboard();
   }, []);
 
-  const handleStartSession = async (sessionId) => {
+  const handleOpenAndStart = async (session) => {
     try {
-      setActionLoading(sessionId);
-      await startSession(sessionId);
+      setActionLoading(session._id);
+      if (session.status === 'pending') {
+        await startSession(session._id);
+      } else if (session.status === 'paused') {
+        await resumeSession(session._id);
+      }
       await fetchDashboard();
+      setStudyRoomSessionId(session._id);
     } catch (err) {
-      alert(err.response?.data?.message || 'Failed to start session');
-    } finally {
-      setActionLoading(null);
-    }
-  };
-
-  const handleCompleteSession = async (sessionId) => {
-    try {
-      setActionLoading(sessionId);
-      await completeSession(sessionId);
-      await fetchDashboard();
-    } catch (err) {
-      alert(err.response?.data?.message || 'Failed to complete session');
+      alert(err.response?.data?.message || 'Failed to open study session');
     } finally {
       setActionLoading(null);
     }
@@ -80,9 +75,12 @@ export default function Dashboard() {
     );
   }
 
-  // Backend returns flat: examName, examDate, totalSessions, completedSessions, todaySessions, syllabusCompletionPercentage
   const d = dashboardData || {};
   const todaySessions = d.todaySessions || [];
+  const upcomingSessions = d.upcomingSessions || [];
+  const recentQuizzes = d.recentQuizzes || [];
+  const dailyStudyHoursList = d.dailyStudyHours || [];
+  const weeklyHours = d.weeklyStudyHours || { actualHours: 0, plannedHours: 0 };
   const hasPlan = !!d.examName;
 
   const calculateDaysLeft = (targetDate) => {
@@ -95,6 +93,19 @@ export default function Dashboard() {
   const completionPercentage = d.syllabusCompletionPercentage || 0;
   const dailyStudyHours = d.dailyHours || 0;
   const todayTasksCount = todaySessions.length;
+  const minutesLoggedToday = Math.round(
+    todaySessions.reduce((sum, s) => sum + (s.timeSpentSeconds || 0), 0) / 60
+  );
+
+  // SVG Donut math
+  const ringRadius = 42;
+  const ringCircumference = 2 * Math.PI * ringRadius;
+  const ringOffset = ringCircumference - (completionPercentage / 100) * ringCircumference;
+  const maxBarHours = Math.max(
+    dailyStudyHours || 4,
+    ...dailyStudyHoursList.map((day) => Math.max(day.plannedHours || 0, day.actualHours || 0)),
+    1
+  );
 
   if (!hasPlan && todaySessions.length === 0) {
     return (
@@ -128,8 +139,8 @@ export default function Dashboard() {
           </div>
           <div className="feature-card">
             <span className="feature-icon">🎯</span>
-            <h3>Interactive Quizzes</h3>
-            <p>Test your conceptual understanding across key subjects with instant feedback.</p>
+            <h3>Dynamic Quizzes</h3>
+            <p>Generate topic-specific MCQs with instant evaluation and explanations.</p>
           </div>
         </div>
       </div>
@@ -142,7 +153,7 @@ export default function Dashboard() {
         <div>
           <h1 className="dashboard-title">Dashboard Overview</h1>
           <p className="dashboard-subtitle">
-            {d.examName ? `Targeting: ${d.examName}` : 'Welcome back to your study command center!'}
+            {d.examName ? `Targeting: ${d.examName}` : 'Your live study command center'}
           </p>
         </div>
         {d.studyPlanId && (
@@ -152,7 +163,7 @@ export default function Dashboard() {
         )}
       </header>
 
-      {/* 4 Stat Cards */}
+      {/* 4 Real-Time Stat Cards */}
       <section className="stats-grid">
         <div className="stat-card">
           <div className="stat-header">
@@ -177,10 +188,11 @@ export default function Dashboard() {
           </div>
           <div className="stat-value-group">
             <span className="stat-value">{Math.round(completionPercentage)}%</span>
+            <span className="stat-unit">{d.completedSessions || 0}/{d.totalSessions || 0}</span>
           </div>
           <div className="stat-progress-container">
-            <div 
-              className="stat-progress-bar" 
+            <div
+              className="stat-progress-bar"
               style={{ width: `${Math.min(100, Math.max(0, completionPercentage))}%` }}
             />
           </div>
@@ -188,31 +200,97 @@ export default function Dashboard() {
 
         <div className="stat-card">
           <div className="stat-header">
-            <span className="stat-title">Daily Study Target</span>
+            <span className="stat-title">Weekly Study Logged</span>
             <span className="stat-icon-wrapper hours-icon">⏱️</span>
           </div>
           <div className="stat-value-group">
-            <span className="stat-value">{dailyStudyHours}</span>
-            <span className="stat-unit">hrs/day</span>
+            <span className="stat-value">{weeklyHours.actualHours}</span>
+            <span className="stat-unit">hrs / {dailyStudyHours}h daily cap</span>
           </div>
           <div className="stat-footer">
-            <span className="stat-subtext">Optimal pace maintainer</span>
+            <span className="stat-subtext">{minutesLoggedToday} mins logged today</span>
           </div>
         </div>
 
         <div className="stat-card">
           <div className="stat-header">
-            <span className="stat-title">Today's Tasks</span>
-            <span className="stat-icon-wrapper tasks-icon">✅</span>
+            <span className="stat-title">Quiz Accuracy</span>
+            <span className="stat-icon-wrapper tasks-icon">🎯</span>
           </div>
           <div className="stat-value-group">
-            <span className="stat-value">{todayTasksCount}</span>
-            <span className="stat-unit">sessions</span>
+            <span className="stat-value">{d.avgQuizAccuracy || 0}%</span>
+            <span className="stat-unit">{recentQuizzes.length} recent</span>
           </div>
           <div className="stat-footer">
             <span className="stat-subtext">
-              {todaySessions.filter((s) => s.status === 'completed').length} completed today
+              {todaySessions.filter((s) => s.status === 'completed').length} / {todayTasksCount} tasks done today
             </span>
+          </div>
+        </div>
+      </section>
+
+      {/* Visual Charts Row */}
+      <section className="dashboard-charts-grid">
+        {/* Chart 1: Syllabus Progress Donut */}
+        <div className="chart-card">
+          <div className="chart-card-head">
+            <h3>Syllabus Progress</h3>
+            <span className="chart-meta">{d.completedSessions || 0} of {d.totalSessions || 0} sessions</span>
+          </div>
+          <div className="donut-chart-wrap">
+            <svg width="110" height="110" viewBox="0 0 110 110" className="donut-svg">
+              <circle cx="55" cy="55" r={ringRadius} className="donut-track" />
+              <circle
+                cx="55"
+                cy="55"
+                r={ringRadius}
+                className="donut-fill"
+                strokeDasharray={ringCircumference}
+                strokeDashoffset={ringOffset}
+              />
+              <text x="55" y="60" textAnchor="middle" className="donut-text">
+                {completionPercentage}%
+              </text>
+            </svg>
+            <div className="donut-legend">
+              <div><span className="legend-dot dot-done"></span> Completed: <strong>{d.completedSessions || 0}</strong></div>
+              <div><span className="legend-dot dot-rem"></span> Remaining: <strong>{Math.max(0, (d.totalSessions || 0) - (d.completedSessions || 0))}</strong></div>
+            </div>
+          </div>
+        </div>
+
+        {/* Chart 2: 7-Day Study Hours Bar Chart */}
+        <div className="chart-card chart-card-wide">
+          <div className="chart-card-head">
+            <h3>7-Day Study Hours (Actual vs Planned)</h3>
+            <span className="chart-meta">Weekly Total: {weeklyHours.actualHours}h logged</span>
+          </div>
+          <div className="bar-chart-container">
+            {dailyStudyHoursList.map((day) => {
+              const plannedPct = Math.min(100, Math.round(((day.plannedHours || 0) / maxBarHours) * 100));
+              const actualPct = Math.min(100, Math.round(((day.actualHours || 0) / maxBarHours) * 100));
+              return (
+                <div key={day.date} className="bar-col">
+                  <div className="bar-pair">
+                    <div
+                      className="bar-fill bar-planned"
+                      style={{ height: `${plannedPct}%` }}
+                      title={`Planned: ${day.plannedHours}h`}
+                    />
+                    <div
+                      className="bar-fill bar-actual"
+                      style={{ height: `${actualPct}%` }}
+                      title={`Actual: ${day.actualHours}h`}
+                    />
+                  </div>
+                  <span className="bar-label">{day.dayLabel}</span>
+                </div>
+              );
+            })}
+          </div>
+          <div className="bar-legend">
+            <span><span className="legend-dot dot-planned"></span> Planned Hours</span>
+            <span><span className="legend-dot dot-actual"></span> Actual Logged Hours</span>
           </div>
         </div>
       </section>
@@ -233,7 +311,7 @@ export default function Dashboard() {
           <div className="no-sessions-card">
             <span className="empty-emoji">🎉</span>
             <h3>All caught up for today!</h3>
-            <p>You have no pending sessions scheduled for today. Relax or review weak topics with a quiz.</p>
+            <p>You have no pending sessions scheduled for today. Check upcoming sessions or practice a topic quiz.</p>
             <Link to="/quiz" className="btn btn-secondary">
               Take a Practice Quiz 📚
             </Link>
@@ -242,6 +320,7 @@ export default function Dashboard() {
           <div className="sessions-list">
             {todaySessions.map((session) => {
               const isUpdating = actionLoading === session._id;
+              const loggedMins = Math.round((session.timeSpentSeconds || 0) / 60);
               return (
                 <div key={session._id} className={`session-card status-${session.status}`}>
                   <div className="session-main">
@@ -249,11 +328,9 @@ export default function Dashboard() {
                       <span className="session-subject-tag">{session.subject || 'General'}</span>
                       <h3 className="session-topic">{session.topic}</h3>
                     </div>
-                    {(session.durationMinutes || session.duration) && (
-                      <span className="session-duration">
-                        ⏱️ {session.durationMinutes || session.duration} mins
-                      </span>
-                    )}
+                    <span className="session-duration">
+                      ⏱️ {session.durationMinutes || 60}m planned {loggedMins > 0 ? `(${loggedMins}m logged)` : ''}
+                    </span>
                   </div>
 
                   <div className="session-actions-wrapper">
@@ -262,28 +339,29 @@ export default function Dashboard() {
                     </span>
 
                     <div className="session-action-buttons">
-                      {session.status === 'pending' && (
+                      {session.status !== 'completed' && session.status !== 'missed' && (
                         <button
                           className="btn btn-primary btn-sm"
-                          onClick={() => handleStartSession(session._id)}
+                          onClick={() => handleOpenAndStart(session)}
                           disabled={isUpdating}
                         >
-                          {isUpdating ? 'Starting...' : '▶ Start Session'}
-                        </button>
-                      )}
-
-                      {session.status === 'in-progress' && (
-                        <button
-                          className="btn btn-secondary btn-sm"
-                          onClick={() => handleCompleteSession(session._id)}
-                          disabled={isUpdating}
-                        >
-                          {isUpdating ? 'Saving...' : '✓ Mark Complete'}
+                          {isUpdating
+                            ? 'Opening...'
+                            : session.status === 'in-progress'
+                            ? '📖 Open Study Room'
+                            : session.status === 'paused'
+                            ? '▶ Resume Study'
+                            : '▶ Start Session'}
                         </button>
                       )}
 
                       {session.status === 'completed' && (
-                        <span className="completed-check-text">✓ Completed</span>
+                        <button
+                          className="btn btn-outline btn-sm"
+                          onClick={() => setStudyRoomSessionId(session._id)}
+                        >
+                          ✓ Completed (Review)
+                        </button>
                       )}
 
                       {session.status === 'missed' && (
@@ -297,6 +375,72 @@ export default function Dashboard() {
           </div>
         )}
       </section>
+
+      {/* Two-Column Bottom Row: Upcoming Sessions & Recent Quiz Performance */}
+      <section className="dashboard-bottom-grid">
+        <div className="bottom-panel-card">
+          <div className="panel-head">
+            <h3>📅 Upcoming Sessions</h3>
+            {d.studyPlanId && <Link to={`/plan/${d.studyPlanId}`} className="panel-link">See All →</Link>}
+          </div>
+          {upcomingSessions.length === 0 ? (
+            <p className="panel-empty">No upcoming sessions scheduled after today.</p>
+          ) : (
+            <div className="upcoming-list">
+              {upcomingSessions.map((u) => (
+                <div key={u._id} className="upcoming-row" onClick={() => setStudyRoomSessionId(u._id)}>
+                  <div>
+                    <span className="upcoming-subj">{u.subject}</span>
+                    <div className="upcoming-topic">{u.topic}</div>
+                  </div>
+                  <div className="upcoming-meta">
+                    <span>{new Date(u.date).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}</span>
+                    <span>{u.durationMinutes}m</span>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+
+        <div className="bottom-panel-card">
+          <div className="panel-head">
+            <h3>📝 Recent Quiz Performance</h3>
+            <Link to="/quiz" className="panel-link">Take Quiz →</Link>
+          </div>
+          {recentQuizzes.length === 0 ? (
+            <p className="panel-empty">No quiz attempts yet. Practice a topic to track accuracy!</p>
+          ) : (
+            <div className="upcoming-list">
+              {recentQuizzes.map((q, idx) => {
+                const pct = q.totalQuestions > 0 ? Math.round((q.score / q.totalQuestions) * 100) : 0;
+                return (
+                  <div key={q._id || idx} className="upcoming-row">
+                    <div>
+                      <span className="upcoming-subj">{q.subject}</span>
+                      <div className="upcoming-topic">{q.topic && q.topic !== 'General' ? q.topic : 'Subject Quiz'}</div>
+                    </div>
+                    <div className="upcoming-meta">
+                      <strong>{q.score}/{q.totalQuestions}</strong>
+                      <span className={`quiz-pct-pill ${pct >= 70 ? 'pct-good' : pct >= 50 ? 'pct-mid' : 'pct-low'}`}>
+                        {pct}%
+                      </span>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </div>
+      </section>
+
+      {studyRoomSessionId && (
+        <StudyRoomModal
+          sessionId={studyRoomSessionId}
+          onClose={() => setStudyRoomSessionId(null)}
+          onSessionUpdated={fetchDashboard}
+        />
+      )}
     </div>
   );
 }

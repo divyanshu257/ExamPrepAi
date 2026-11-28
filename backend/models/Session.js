@@ -35,13 +35,38 @@ const SessionSchema = new mongoose.Schema({
   },
   status: {
     type: String,
-    enum: ['pending', 'in-progress', 'completed', 'missed'],
+    enum: ['pending', 'in-progress', 'paused', 'completed', 'missed'],
     default: 'pending'
+  },
+  timeSpentSeconds: {
+    type: Number,
+    default: 0,
+    min: 0
+  },
+  lastStartedAt: {
+    type: Date,
+    default: null
+  },
+  completedAt: {
+    type: Date,
+    default: null
   },
   rescheduledFrom: {
     type: mongoose.Schema.Types.ObjectId,
     ref: 'Session',
     default: null
+  },
+  studyMaterial: {
+    type: Object,
+    default: null
+  },
+  practiceQuestions: {
+    type: Array,
+    default: []
+  },
+  studentNotes: {
+    type: String,
+    default: ''
   },
   createdAt: {
     type: Date,
