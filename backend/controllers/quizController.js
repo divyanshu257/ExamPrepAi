@@ -161,21 +161,30 @@ Return ONLY a valid JSON array (no markdown fences) where each item has:
 
   try {
     const controller = new AbortController();
-    const timeout = setTimeout(() => controller.abort(), 10000);
+    const timeout = setTimeout(() => controller.abort(), Number(process.env.GEMINI_TIMEOUT_MS) || 15000);
+    const model = (process.env.GEMINI_MODEL || 'gemini-3.8-flash').trim();
     const resp = await fetch(
-      `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=${encodeURIComponent(apiKey.trim())}`,
+      `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(apiKey.trim())}`,
       {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         signal: controller.signal,
         body: JSON.stringify({
           contents: [{ parts: [{ text: prompt }] }],
-          generationConfig: { temperature: 0.4 }
+          generationConfig: {
+            temperature: 0.4,
+            // Low thinking keeps responses fast enough for a quiz screen
+            thinkingConfig: { thinkingLevel: 'low' }
+          }
         })
       }
     );
     clearTimeout(timeout);
-    if (!resp.ok) return null;
+    if (!resp.ok) {
+      const body = await resp.text().catch(() => '');
+      console.warn(`Gemini request failed (${resp.status}) for model "${model}", using question-bank fallback:`, body.slice(0, 200));
+      return null;
+    }
     const data = await resp.json();
     const rawText = data?.candidates?.[0]?.content?.parts?.[0]?.text || '';
     const cleaned = rawText.replace(/```json\s*/gi, '').replace(/```/g, '').trim();

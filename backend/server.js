@@ -139,6 +139,15 @@ const startServer = async () => {
       console.log(`📡 Status Endpoint: http://localhost:${PORT}/api/status`);
       console.log(`💡 Mode: ${activeDemo ? 'DEMO MODE (MongoDB disconnected)' : 'LIVE MODE (MongoDB connected)'}`);
       console.log('----------------------------------------------------');
+    }).on('error', (err) => {
+      // Without this, the uncaughtException handler swallows the error and the
+      // process stays alive without serving any requests.
+      if (err.code === 'EADDRINUSE') {
+        console.error(`❌ Port ${PORT} is already in use. Stop the other server using it, or set a different PORT in backend/.env.`);
+      } else {
+        console.error('❌ Failed to start HTTP server:', err.message);
+      }
+      process.exit(1);
     });
   } catch (err) {
     console.error('Fatal error starting ExamPrepAI server:', err);
@@ -146,6 +155,9 @@ const startServer = async () => {
   }
 };
 
-startServer();
+// Only listen when run directly (`npm start`), so tests can import the app.
+if (require.main === module) {
+  startServer();
+}
 
 module.exports = app;

@@ -279,7 +279,7 @@ export default function StudyPlanner() {
       const planId = createdPlan?._id || createdPlan?.id;
 
       if (planId) {
-        navigate(`/plan/${planId}`);
+        navigate(`/plan/${planId}`, { state: { scheduleWarning: res.data?.warning || null } });
       } else {
         navigate('/');
       }

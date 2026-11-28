@@ -124,14 +124,17 @@ cd C:\ExamPrepAI\backend
 npm install
 ```
 
-3. Ensure `.env` exists (default configuration):
+3. Create `.env` from the template (required — without it the app falls back to Demo Mode):
 ```powershell
-# In C:\ExamPrepAI\backend
-# Contents of .env:
-# PORT=5000
-# MONGO_URI=mongodb://127.0.0.1:27017/examprepai
-# GEMINI_API_KEY=   # Optional: enables AI-generated topic quizzes (falls back to question bank if unset)
+copy .env.example .env
 ```
+Default contents:
+```
+PORT=5000
+MONGO_URI=mongodb://127.0.0.1:27017/examprepai
+GEMINI_API_KEY=   # Optional: enables AI-generated topic quizzes (falls back to question bank if unset)
+```
+Make sure the **MongoDB** Windows service is running (`Get-Service MongoDB`). When connected, the backend logs `LIVE MODE (MongoDB connected)` and no yellow Demo banner appears.
 
 4. Start the backend server:
 ```powershell
@@ -158,6 +161,16 @@ npm install
 npm run dev
 ```
 *The React frontend will be accessible at [http://localhost:3000](http://localhost:3000).*
+
+---
+
+## 🧪 Running Tests
+
+```powershell
+cd C:UsersRAHULExamPrepAiackend
+npm test
+```
+Tests use Jest + Supertest and run against the in-memory Demo Mode store, so MongoDB is not required.
 
 ---
 

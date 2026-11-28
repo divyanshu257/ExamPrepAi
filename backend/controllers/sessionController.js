@@ -235,6 +235,7 @@ const missSession = async (req, res) => {
       let candidate = new Date(session.date);
       candidate.setHours(0, 0, 0, 0);
 
+      let rescheduledSession = null;
       let bestFallbackDay = null;
       let maxRemainingCapacity = 0;
 

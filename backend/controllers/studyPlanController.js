@@ -225,7 +225,8 @@ const createStudyPlan = async (req, res) => {
 
     const rawHours = req.body.dailyHours || req.body.dailyStudyHours;
     const hoursPerDay = Number(rawHours) > 0 ? Number(rawHours) : 4;
-    const dailyMinutes = hoursPerDay * 60;
+    // Whole 15-minute blocks so every session length is a multiple of 15
+    const dailyMinutes = Math.max(15, Math.floor((hoursPerDay * 60) / 15) * 15);
 
     // a) Calculate days until exam
     const today = new Date();
@@ -282,93 +283,72 @@ const createStudyPlan = async (req, res) => {
       item.assignedMinutes = duration;
     });
 
-    // e) Distribute topics across days up to dailyHours * 60 minutes
+    // If the syllabus needs more time than is left before the exam, shrink every
+    // topic proportionally so the plan still fits (weakest topics keep the most time).
+    const totalCapacity = daysUntilExam * dailyMinutes;
+    const totalNeeded = topicsList.reduce((sum, item) => sum + item.assignedMinutes, 0);
+    if (totalNeeded > totalCapacity) {
+      const scale = totalCapacity / totalNeeded;
+      topicsList.forEach((item) => {
+        item.assignedMinutes = Math.max(15, Math.floor((item.assignedMinutes * scale) / 15) * 15);
+      });
+    }
+
+    const buildSession = (item, dayOffset, topicLabel, minutes) => {
+      const sessionDate = new Date(today);
+      sessionDate.setDate(today.getDate() + dayOffset);
+      return {
+        date: sessionDate,
+        subject: item.subject,
+        topic: topicLabel,
+        difficulty: item.difficulty,
+        durationMinutes: minutes,
+        status: 'pending',
+        rescheduledFrom: null,
+        studyMaterial: getStudyMaterialForTopic(item.topic, item.subject),
+        practiceQuestions: getQuestionsForTopic(item.topic, item.subject),
+        studentNotes: ''
+      };
+    };
+
+    // e) Distribute topics across days (before exam day), never exceeding dailyHours.
+    // A topic that doesn't fit in what's left of a day is split into parts.
     const generatedSessions = [];
+    const unscheduledTopics = [];
     let currentDayOffset = 0;
     let dayRemainingMinutes = dailyMinutes;
 
     for (const item of topicsList) {
-      // If current day cannot fit at least 30 minutes, or item doesn't fit and day has < 45 mins left, advance day
-      if (dayRemainingMinutes < 30 || (item.assignedMinutes > dayRemainingMinutes && dayRemainingMinutes < 45)) {
-        currentDayOffset = Math.min(daysUntilExam - 1, currentDayOffset + 1);
-        dayRemainingMinutes = dailyMinutes;
+      let minutesLeft = item.assignedMinutes;
+      const pieces = [];
+
+      while (minutesLeft > 0 && currentDayOffset < daysUntilExam) {
+        const isLastDay = currentDayOffset === daysUntilExam - 1;
+        // Move to the next day if today is full, or would only hold a tiny fragment
+        if (dayRemainingMinutes < 15 || (minutesLeft > dayRemainingMinutes && dayRemainingMinutes < 30 && !isLastDay)) {
+          currentDayOffset++;
+          dayRemainingMinutes = dailyMinutes;
+          continue;
+        }
+        const chunk = Math.min(minutesLeft, dayRemainingMinutes);
+        pieces.push({ dayOffset: currentDayOffset, minutes: chunk });
+        minutesLeft -= chunk;
+        dayRemainingMinutes -= chunk;
       }
 
-      const sessionDate = new Date(today);
-      sessionDate.setDate(today.getDate() + currentDayOffset);
+      pieces.forEach((p, idx) => {
+        const label = pieces.length > 1 ? `${item.topic} - Part ${idx + 1}` : item.topic;
+        generatedSessions.push(buildSession(item, p.dayOffset, label, p.minutes));
+      });
 
-      if (item.assignedMinutes <= dayRemainingMinutes) {
-        generatedSessions.push({
-          date: sessionDate,
-          subject: item.subject,
-          topic: item.topic,
-          difficulty: item.difficulty,
-          durationMinutes: item.assignedMinutes,
-          status: 'pending',
-          rescheduledFrom: null,
-          studyMaterial: getStudyMaterialForTopic(item.topic, item.subject),
-          practiceQuestions: getQuestionsForTopic(item.topic, item.subject),
-          studentNotes: ''
-        });
-        dayRemainingMinutes -= item.assignedMinutes;
-      } else {
-        // Split if remaining time in current day is at least 30 mins
-        const part1Duration = Math.round(dayRemainingMinutes / 15) * 15;
-        const part2Duration = item.assignedMinutes - part1Duration;
-
-        if (part1Duration >= 30 && part2Duration >= 30) {
-          generatedSessions.push({
-            date: sessionDate,
-            subject: item.subject,
-            topic: `${item.topic} - Part 1`,
-            difficulty: item.difficulty,
-            durationMinutes: part1Duration,
-            status: 'pending',
-            rescheduledFrom: null,
-            studyMaterial: getStudyMaterialForTopic(item.topic, item.subject),
-            practiceQuestions: getQuestionsForTopic(item.topic, item.subject),
-            studentNotes: ''
-          });
-
-          currentDayOffset = Math.min(daysUntilExam - 1, currentDayOffset + 1);
-          const nextDayDate = new Date(today);
-          nextDayDate.setDate(today.getDate() + currentDayOffset);
-
-          generatedSessions.push({
-            date: nextDayDate,
-            subject: item.subject,
-            topic: `${item.topic} - Part 2`,
-            difficulty: item.difficulty,
-            durationMinutes: part2Duration,
-            status: 'pending',
-            rescheduledFrom: null,
-            studyMaterial: getStudyMaterialForTopic(item.topic, item.subject),
-            practiceQuestions: getQuestionsForTopic(item.topic, item.subject),
-            studentNotes: ''
-          });
-          dayRemainingMinutes = dailyMinutes - part2Duration;
-        } else {
-          // Put the whole session on next day
-          currentDayOffset = Math.min(daysUntilExam - 1, currentDayOffset + 1);
-          const nextDayDate = new Date(today);
-          nextDayDate.setDate(today.getDate() + currentDayOffset);
-
-          generatedSessions.push({
-            date: nextDayDate,
-            subject: item.subject,
-            topic: item.topic,
-            difficulty: item.difficulty,
-            durationMinutes: item.assignedMinutes,
-            status: 'pending',
-            rescheduledFrom: null,
-            studyMaterial: getStudyMaterialForTopic(item.topic, item.subject),
-            practiceQuestions: getQuestionsForTopic(item.topic, item.subject),
-            studentNotes: ''
-          });
-          dayRemainingMinutes = dailyMinutes - item.assignedMinutes;
-        }
+      if (minutesLeft > 0) {
+        unscheduledTopics.push({ subject: item.subject, topic: item.topic, minutesNotScheduled: minutesLeft });
       }
     }
+
+    const scheduleWarning = unscheduledTopics.length > 0
+      ? `Not enough study time before the exam: ${unscheduledTopics.length} topic(s) could not be fully scheduled. Increase daily hours or move the exam date.`
+      : null;
 
     // g) Check Demo Mode vs Database Mode
     if (isDemo()) {
@@ -397,6 +377,8 @@ const createStudyPlan = async (req, res) => {
         success: true,
         demoMode: true,
         message: 'Study plan generated in Demo Mode (MongoDB offline). Not persisted to DB.',
+        warning: scheduleWarning,
+        unscheduledTopics,
         studyPlan: demoPlan,
         sessions: demoSessionsWithId
       });
@@ -420,6 +402,8 @@ const createStudyPlan = async (req, res) => {
     return res.status(201).json({
       success: true,
       demoMode: false,
+      warning: scheduleWarning,
+      unscheduledTopics,
       studyPlan: savedPlan,
       sessions: savedSessions
     });
@@ -553,6 +537,17 @@ const getStudyPlanById = async (req, res) => {
  * Helper: Compute real analytics (daily/weekly study hours, weak topics, quiz accuracy)
  * uniformly from MongoDB documents or Demo arrays.
  */
+/**
+ * Helper: YYYY-MM-DD key in the server's local timezone.
+ * toISOString() converts to UTC, which shifts dates by a day for IST (UTC+5:30).
+ */
+const localDateKey = (value) => {
+  const d = new Date(value);
+  const mm = String(d.getMonth() + 1).padStart(2, '0');
+  const dd = String(d.getDate()).padStart(2, '0');
+  return `${d.getFullYear()}-${mm}-${dd}`;
+};
+
 const computeAnalytics = (plans, sessions, quizResults) => {
   const now = new Date();
   const todayStart = new Date(now);
@@ -564,7 +559,7 @@ const computeAnalytics = (plans, sessions, quizResults) => {
   for (let offset = -6; offset <= 0; offset++) {
     const d = new Date(todayStart);
     d.setDate(todayStart.getDate() + offset);
-    const key = d.toISOString().slice(0, 10);
+    const key = localDateKey(d);
     const entry = {
       date: key,
       dayLabel: d.toLocaleDateString(undefined, { weekday: 'short' }),
@@ -603,19 +598,24 @@ const computeAnalytics = (plans, sessions, quizResults) => {
     const spent = s.timeSpentSeconds || 0;
     totalTimeSpentSeconds += spent;
 
-    const dateRef = s.completedAt || s.date;
-    if (dateRef) {
-      const key = new Date(dateRef).toISOString().slice(0, 10);
-      if (dailyMap.has(key)) {
-        const bucket = dailyMap.get(key);
-        if (st !== 'missed') {
-          bucket.plannedHours = Number((bucket.plannedHours + (s.durationMinutes || 0) / 60).toFixed(2));
-          weeklyPlannedMinutes += s.durationMinutes || 0;
-        }
+    // Planned hours belong to the day the session was scheduled for
+    if (s.date && st !== 'missed') {
+      const plannedBucket = dailyMap.get(localDateKey(s.date));
+      if (plannedBucket) {
+        plannedBucket.plannedHours = Number((plannedBucket.plannedHours + (s.durationMinutes || 0) / 60).toFixed(2));
+        weeklyPlannedMinutes += s.durationMinutes || 0;
+      }
+    }
+
+    // Actual hours belong to the day the work was done (completion day, else scheduled day)
+    const actualRef = s.completedAt || s.date;
+    if (actualRef) {
+      const actualBucket = dailyMap.get(localDateKey(actualRef));
+      if (actualBucket) {
         const effectiveSeconds = spent > 0 ? spent : st === 'completed' ? (s.durationMinutes || 0) * 60 : 0;
-        bucket.actualHours = Number((bucket.actualHours + effectiveSeconds / 3600).toFixed(2));
+        actualBucket.actualHours = Number((actualBucket.actualHours + effectiveSeconds / 3600).toFixed(2));
         weeklyActualSeconds += effectiveSeconds;
-        if (st === 'completed') bucket.completedCount++;
+        if (st === 'completed') actualBucket.completedCount++;
       }
     }
   });
@@ -713,14 +713,14 @@ const getDashboardData = async (req, res) => {
         .filter((s) => !plan._id || String(s.studyPlanId) === String(plan._id))
         .sort((a, b) => new Date(a.date) - new Date(b.date));
 
-      const todayStr = new Date().toISOString().slice(0, 10);
+      const todayStr = localDateKey(new Date());
       const todaySessions = planSessions.filter(
-        (s) => new Date(s.date).toISOString().slice(0, 10) === todayStr
+        (s) => localDateKey(s.date) === todayStr
       );
       const upcomingSessions = planSessions
         .filter(
           (s) =>
-            new Date(s.date).toISOString().slice(0, 10) > todayStr &&
+            localDateKey(s.date) > todayStr &&
             ['pending', 'paused', 'in-progress'].includes(s.status)
         )
         .slice(0, 5);
