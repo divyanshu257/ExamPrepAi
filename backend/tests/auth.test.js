@@ -147,6 +147,25 @@ describe('Each user only sees their own data', () => {
     expect(own.status).toBe(200);
   });
 
+  dbIt('only lets the owner delete a plan, and removes its sessions too', async () => {
+    const plan = (await createPlan(tokenA, 'Temp Exam')).body.studyPlan;
+    const asA = { Authorization: `Bearer ${tokenA}` };
+    const asB = { Authorization: `Bearer ${tokenB}` };
+    const Session = mongoose.model('Session');
+
+    expect((await request(app).delete(`/api/study-plans/${plan._id}`).set(asB)).status).toBe(404);
+    expect((await request(app).delete(`/api/study-plans/${plan._id}`)).status).toBe(401);
+    expect(await Session.countDocuments({ studyPlanId: plan._id })).toBeGreaterThan(0);
+
+    const res = await request(app).delete(`/api/study-plans/${plan._id}`).set(asA);
+    expect(res.status).toBe(200);
+    expect(await Session.countDocuments({ studyPlanId: plan._id })).toBe(0);
+
+    const list = await request(app).get('/api/study-plans').set(asA);
+    expect(list.body.studyPlans.map((p) => p.examName)).toEqual(['A Exam']);
+    expect((await request(app).delete(`/api/study-plans/${plan._id}`).set(asA)).status).toBe(404);
+  });
+
   dbIt('keeps dashboard, analytics and quiz history separate', async () => {
     await request(app)
       .post('/api/quizzes/submit')

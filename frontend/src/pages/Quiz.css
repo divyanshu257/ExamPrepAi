@@ -30,7 +30,7 @@
 
 .subject-cards-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(270px, 1fr));
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 1.5rem;
 }
 
@@ -616,8 +616,9 @@
   }
 }
 
+/* The page's flex gap handles spacing between sections */
 .quiz-section-block {
-  margin-bottom: 2.25rem;
+  margin-bottom: 0;
 }
 
 .quiz-section-heading {
@@ -729,4 +730,14 @@
   font-size: 1.1rem;
   font-weight: 700;
   letter-spacing: 0.02em;
+}
+
+.quiz-selection-page > * {
+  margin-bottom: 0;
+}
+
+@media (max-width: 640px) {
+  .subject-cards-grid {
+    grid-template-columns: 1fr;
+  }
 }

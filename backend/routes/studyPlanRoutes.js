@@ -4,6 +4,7 @@ const {
   createStudyPlan,
   getStudyPlans,
   getStudyPlanById,
+  deleteStudyPlan,
   getDashboardData,
   getAnalyticsData,
   getSyllabi
@@ -25,8 +26,10 @@ router.post('/', createStudyPlan);
 router.get('/study-plans', getStudyPlans);
 router.post('/study-plans', createStudyPlan);
 router.get('/study-plans/:id', getStudyPlanById);
+router.delete('/study-plans/:id', deleteStudyPlan);
 
 // Individual plan route by ID
 router.get('/:id', getStudyPlanById);
+router.delete('/:id', deleteStudyPlan);
 
 module.exports = router;

@@ -1,0 +1,35 @@
+.chart-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.6rem;
+  min-height: 130px;
+  padding: 1rem;
+  text-align: center;
+  color: var(--text-muted);
+  font-size: 0.9rem;
+}
+
+.chart-empty p {
+  max-width: 24rem;
+}
+
+.chart-empty-icon {
+  display: inline-flex;
+  padding: 0.6rem;
+  border-radius: var(--radius-full);
+  background: var(--primary-light);
+  color: var(--primary);
+}
+
+.chart-empty-icon .icon {
+  width: 22px;
+  height: 22px;
+}
+
+.chart-empty-card {
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+}
