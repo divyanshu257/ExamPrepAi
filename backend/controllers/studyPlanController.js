@@ -553,6 +553,17 @@ const getStudyPlanById = async (req, res) => {
  * Helper: Compute real analytics (daily/weekly study hours, weak topics, quiz accuracy)
  * uniformly from MongoDB documents or Demo arrays.
  */
+/**
+ * Helper: YYYY-MM-DD key in the server's local timezone.
+ * toISOString() converts to UTC, which shifts dates by a day for IST (UTC+5:30).
+ */
+const localDateKey = (value) => {
+  const d = new Date(value);
+  const mm = String(d.getMonth() + 1).padStart(2, '0');
+  const dd = String(d.getDate()).padStart(2, '0');
+  return `${d.getFullYear()}-${mm}-${dd}`;
+};
+
 const computeAnalytics = (plans, sessions, quizResults) => {
   const now = new Date();
   const todayStart = new Date(now);
@@ -564,7 +575,7 @@ const computeAnalytics = (plans, sessions, quizResults) => {
   for (let offset = -6; offset <= 0; offset++) {
     const d = new Date(todayStart);
     d.setDate(todayStart.getDate() + offset);
-    const key = d.toISOString().slice(0, 10);
+    const key = localDateKey(d);
     const entry = {
       date: key,
       dayLabel: d.toLocaleDateString(undefined, { weekday: 'short' }),
@@ -603,19 +614,24 @@ const computeAnalytics = (plans, sessions, quizResults) => {
     const spent = s.timeSpentSeconds || 0;
     totalTimeSpentSeconds += spent;
 
-    const dateRef = s.completedAt || s.date;
-    if (dateRef) {
-      const key = new Date(dateRef).toISOString().slice(0, 10);
-      if (dailyMap.has(key)) {
-        const bucket = dailyMap.get(key);
-        if (st !== 'missed') {
-          bucket.plannedHours = Number((bucket.plannedHours + (s.durationMinutes || 0) / 60).toFixed(2));
-          weeklyPlannedMinutes += s.durationMinutes || 0;
-        }
+    // Planned hours belong to the day the session was scheduled for
+    if (s.date && st !== 'missed') {
+      const plannedBucket = dailyMap.get(localDateKey(s.date));
+      if (plannedBucket) {
+        plannedBucket.plannedHours = Number((plannedBucket.plannedHours + (s.durationMinutes || 0) / 60).toFixed(2));
+        weeklyPlannedMinutes += s.durationMinutes || 0;
+      }
+    }
+
+    // Actual hours belong to the day the work was done (completion day, else scheduled day)
+    const actualRef = s.completedAt || s.date;
+    if (actualRef) {
+      const actualBucket = dailyMap.get(localDateKey(actualRef));
+      if (actualBucket) {
         const effectiveSeconds = spent > 0 ? spent : st === 'completed' ? (s.durationMinutes || 0) * 60 : 0;
-        bucket.actualHours = Number((bucket.actualHours + effectiveSeconds / 3600).toFixed(2));
+        actualBucket.actualHours = Number((actualBucket.actualHours + effectiveSeconds / 3600).toFixed(2));
         weeklyActualSeconds += effectiveSeconds;
-        if (st === 'completed') bucket.completedCount++;
+        if (st === 'completed') actualBucket.completedCount++;
       }
     }
   });
@@ -713,14 +729,14 @@ const getDashboardData = async (req, res) => {
         .filter((s) => !plan._id || String(s.studyPlanId) === String(plan._id))
         .sort((a, b) => new Date(a.date) - new Date(b.date));
 
-      const todayStr = new Date().toISOString().slice(0, 10);
+      const todayStr = localDateKey(new Date());
       const todaySessions = planSessions.filter(
-        (s) => new Date(s.date).toISOString().slice(0, 10) === todayStr
+        (s) => localDateKey(s.date) === todayStr
       );
       const upcomingSessions = planSessions
         .filter(
           (s) =>
-            new Date(s.date).toISOString().slice(0, 10) > todayStr &&
+            localDateKey(s.date) > todayStr &&
             ['pending', 'paused', 'in-progress'].includes(s.status)
         )
         .slice(0, 5);
