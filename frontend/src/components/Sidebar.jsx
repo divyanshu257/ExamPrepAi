@@ -1,8 +1,17 @@
 import React, { useState } from 'react';
-import { NavLink } from 'react-router-dom';
+import { NavLink, useNavigate } from 'react-router-dom';
+import { useAuth } from '../context/AuthContext';
 import './Sidebar.css';
 
 export default function Sidebar() {
+  const { user, logout } = useAuth();
+  const navigate = useNavigate();
+
+  const handleLogout = () => {
+    logout();
+    navigate('/login', { replace: true });
+  };
+
   const [isOpen, setIsOpen] = useState(false);
 
   const toggleSidebar = () => {
@@ -72,6 +81,20 @@ export default function Sidebar() {
         </nav>
 
         <div className="sidebar-footer">
+          {user && (
+            <div className="sidebar-user">
+              <span className="sidebar-user-avatar" aria-hidden="true">
+                {user.name.trim().charAt(0).toUpperCase()}
+              </span>
+              <div className="sidebar-user-info">
+                <span className="sidebar-user-name">{user.name}</span>
+                <span className="sidebar-user-email">{user.email}</span>
+              </div>
+              <button type="button" className="sidebar-logout" onClick={handleLogout}>
+                Log out
+              </button>
+            </div>
+          )}
           <div className="sidebar-badge-card">
             <span className="badge-card-icon">⚡</span>
             <div className="badge-card-info">
