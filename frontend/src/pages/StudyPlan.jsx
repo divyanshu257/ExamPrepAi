@@ -1,11 +1,12 @@
 import React, { useState, useEffect } from 'react';
-import { useParams, Link } from 'react-router-dom';
+import { useParams, Link, useLocation } from 'react-router-dom';
 import { getStudyPlan, startSession, resumeSession, completeSession, missSession, rescheduleOverdueSessions } from '../services/api';
 import StudyRoomModal from '../components/StudyRoomModal';
 import './StudyPlan.css';
 
 export default function StudyPlan() {
   const { id } = useParams();
+  const location = useLocation();
   const [plan, setPlan] = useState(null);
   const [sessions, setSessions] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -23,7 +24,9 @@ export default function StudyPlan() {
       setPlan(data);
       const rawSessions = res.data?.sessions || data?.sessions || [];
       setSessions(rawSessions);
-      if (res.data?.autoRescheduledCount > 0) {
+      if (location.state?.scheduleWarning) {
+        showNotification(location.state.scheduleWarning, 'warning');
+      } else if (res.data?.autoRescheduledCount > 0) {
         showNotification(
           `Detected & automatically rescheduled ${res.data.autoRescheduledCount} missed/overdue session(s) to upcoming available days.`,
           'warning'
